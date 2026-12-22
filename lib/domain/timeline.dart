@@ -77,6 +77,7 @@ class TripTimeline {
       l.sort((a, b) => a.localUs.compareTo(b.localUs));
       _dropDuplicateTimes(l);
     }
+    _bridgeClips();
     for (final f in frames) {
       _frames[f.segmentId]?.add(f);
     }
@@ -93,7 +94,13 @@ class TripTimeline {
   late final List<RoutePiece> routePieces;
 
   int get durationUs => segments.isEmpty ? 0 : segments.last.endUs;
-  List<Fix> fixesOf(String segmentId) => _fixes[segmentId] ?? const [];
+  List<Fix> fixesOf(String segmentId) {
+    final end = segmentById(segmentId)?.durationUs ?? 0;
+    return [
+      for (final f in _fixes[segmentId] ?? const <Fix>[])
+        if (f.localUs >= 0 && f.localUs <= end) f,
+    ];
+  }
   List<AnalysedFrame> framesOf(String segmentId) =>
       _frames[segmentId] ?? const [];
   Iterable<AnalysedFrame> get allFrames => _frames.values.expand((l) => l);
@@ -104,6 +111,37 @@ class TripTimeline {
       f.haccM >= 0 &&
       f.haccM <= quality.maxHaccM &&
       f.localUs >= 0;
+
+  /// Long recordings are split into clips without losing time. Each side of
+  /// such a seam borrows the neighbour's nearest fix, so position stays
+  /// continuous there. Borrowed fixes lie outside the clip: before zero or
+  /// at and after its end. A pause changes the continuity and is never bridged.
+  void _bridgeClips() {
+    final own = {for (final e in _fixes.entries) e.key: [...e.value]};
+    for (var i = 1; i < segments.length; i++) {
+      final a = segments[i - 1], b = segments[i];
+      if (a.continuityId == null || a.continuityId != b.continuityId) continue;
+      final la = own[a.id]!, lb = own[b.id]!;
+      if (lb.isNotEmpty) {
+        _fixes[a.id]!.add(_moved(lb.first, a.id, a.durationUs));
+      }
+      if (la.isNotEmpty) {
+        _fixes[b.id]!.insert(0, _moved(la.last, b.id, -a.durationUs));
+      }
+    }
+  }
+
+  static Fix _moved(Fix f, String segmentId, int byUs) => Fix(
+    id: f.id,
+    segmentId: segmentId,
+    localUs: f.localUs + byUs,
+    utcUs: f.utcUs,
+    point: f.point,
+    haccM: f.haccM,
+    altitudeM: f.altitudeM,
+    speedMps: f.speedMps,
+    courseDeg: f.courseDeg,
+  );
 
   static void _dropDuplicateTimes(List<Fix> l) {
     for (var i = l.length - 1; i > 0; i--) {
@@ -259,6 +297,8 @@ class TripTimeline {
     for (final s in segments) {
       var run = <Fix>[];
       for (final f in _fixes[s.id]!) {
+        // The leg across a seam is drawn once, with the earlier clip.
+        if (f.localUs < 0) continue;
         if (run.isNotEmpty && !_joinable(run.last, f)) {
           out.add(RoutePiece(s, List.unmodifiable(run)));
           run = [];

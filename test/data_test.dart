@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
@@ -153,6 +154,32 @@ void main() {
       );
       expect(JournalCodec.decode(utf8.encode('hello\n')).records, isEmpty);
     });
+  });
+
+  test('imports a journal written by the Swift recorder', () async {
+    // Produced by ios/Runner/Survey/JournalCodec.swift, see tool/swift_check.sh.
+    final bytes = File('test/data/swift_journal.jsonl').readAsBytesSync();
+    final read = JournalCodec.decode(bytes);
+    expect(read.problems, isEmpty);
+    expect(read.records.map((r) => r.sequence), [
+      for (var i = 1; i <= 27; i++) i,
+    ]);
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final repo = TripRepository(db);
+    final id = await repo.importJournal(
+      bytes,
+      probe: (_) async => 10500000,
+      model: model,
+    );
+    final d = (await repo.loadTrip(id!))!;
+    expect(d.summary.title, 'Straße "قف" / test\n');
+    expect(d.summary.state, TripState.ready);
+    expect(d.timeline.durationUs, 10500000);
+    expect(d.timeline.locateAt(2500000)!.point.lat, closeTo(25.20025, 1e-9));
+    expect(d.observations.single.cls, AssetClass.car);
+    expect(d.observations.single.confidence, .91234);
+    expect(d.events.single.kind, 'snapshot');
   });
 
   group('clock', () {

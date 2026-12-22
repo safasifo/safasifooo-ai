@@ -1,0 +1,27 @@
+# Started by hand only. macOS runners use ten times the free minutes of Linux
+# runners in private repositories, so this never runs on its own.
+name: iPhone build
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: 3.50.4, channel: stable, cache: true }
+      - run: flutter pub get --enforce-lockfile
+      - name: Build without signing
+        run: flutter build ios --release --no-codesign
+      - name: Native tests on a simulator
+        run: |
+          flutter build ios --simulator --debug
+          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(d['udid'] for v in json.load(sys.stdin)['devices'].values() for d in v if 'iPhone' in d['name']))")
+          xcodebuild test -workspace ios/Runner.xcworkspace -scheme Runner -destination "id=$id" CODE_SIGNING_ALLOWED=NO
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Runner-unsigned
+          path: build/ios/iphoneos/Runner.app

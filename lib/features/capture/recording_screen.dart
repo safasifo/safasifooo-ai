@@ -452,6 +452,7 @@ class _Telemetry extends StatelessWidget {
     return Row(
       children: [
         Expanded(
+          flex: 9,
           child: FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
@@ -478,10 +479,11 @@ class _Telemetry extends StatelessWidget {
         Container(
           width: 1,
           height: 42,
-          margin: const EdgeInsets.symmetric(horizontal: 16),
+          margin: const EdgeInsets.symmetric(horizontal: 14),
           color: const Color(0xFF2B3D4F),
         ),
         Expanded(
+          flex: 11,
           child: Row(
             children: [
               Container(
@@ -495,11 +497,15 @@ class _Telemetry extends StatelessWidget {
               ),
               const SizedBox(width: 9),
               Expanded(
-                child: Text(
-                  g.text,
-                  textScaler: scaler,
-                  maxLines: 2,
-                  style: SText.body.copyWith(fontSize: 16, height: 1.15),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    g.text,
+                    textScaler: scaler,
+                    maxLines: 1,
+                    style: SText.body.copyWith(fontSize: 17),
+                  ),
                 ),
               ),
             ],

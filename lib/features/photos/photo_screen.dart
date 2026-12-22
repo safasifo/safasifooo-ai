@@ -203,7 +203,12 @@ class _PhotoScreenState extends ConsumerState<PhotoScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(formatDate(d.summary.startedUtcUs), style: SText.body),
+                  Text(
+                    d.events.any((e) => e.kind == 'timeUnknown')
+                        ? 'Time unknown'
+                        : formatDate(d.summary.startedUtcUs),
+                    style: SText.body,
+                  ),
                   const SizedBox(height: 2),
                   Text(
                     pos == null

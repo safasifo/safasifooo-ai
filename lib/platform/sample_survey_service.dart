@@ -27,7 +27,7 @@ class SampleSurveyService extends UnsupportedSurveyService {
   static final _ok = Capabilities(
     camera: PermissionState.granted,
     location: PermissionState.granted,
-    freeBytes: 1 << 36,
+    freeBytes: 64000000000,
     thermalLevel: 0,
     modelReady: true,
   );

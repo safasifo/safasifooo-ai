@@ -108,6 +108,7 @@ class TripRepository {
           durationUs: s.durationUs,
           firstHostUs: s.firstHostUs,
           startedUtcUs: s.startedUtcUs,
+          continuityId: s.continuityId,
           mediaPath: media[s.mediaId]?.relativePath,
           width: media[s.mediaId]?.width,
           height: media[s.mediaId]?.height,
@@ -809,6 +810,8 @@ class TripRepository {
             'note',
             'dropped',
             'thermal',
+            'placed',
+            'timeUnknown',
           }.contains(r.kind)) {
             b.insert(
               db.events,

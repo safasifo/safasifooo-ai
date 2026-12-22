@@ -678,6 +678,8 @@ class _ReplayState extends ConsumerState<_Replay> with WidgetsBindingObserver {
           _content(s, set),
           onTap: _tapRoute,
           onPoints: _tapPoints,
+          // Keeps the route clear of the buttons in the corner.
+          padding: const EdgeInsets.only(right: 40),
           follow: _follow && !_r.isScrubbing,
           onUserPan: () {
             if (_follow) setState(() => _follow = false);

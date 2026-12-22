@@ -1,0 +1,27 @@
+c97e9e61 {"k":"tripStart","mode":"video","n":1,"title":"Straße \"قف\" \/ test\n","trip":"swift-trip","utcUs":1780000000000000,"v":1}
+85b3a8aa {"cont":0,"height":1920,"hostUs":5000000,"k":"segStart","n":2,"path":"trips\/swift-trip\/clip-0.mov","ptsValue":3,"rotation":0,"seg":"swift-trip-s0","timescale":600,"utcUs":1780000000000000,"v":1,"width":1080}
+8a922e07 {"course":0,"hacc":4.7,"k":"fix","lat":25.2,"lon":55.27,"n":3,"seg":"swift-trip-s0","speed":11.1,"utcUs":1780000000000000,"v":1}
+4b9bf9d1 {"d":[[2,0.91234,0.1,0.2,0.3,0.25]],"dur":33333,"k":"frame","n":4,"seg":"swift-trip-s0","us":0,"v":1}
+7f17de48 {"course":0,"hacc":4.7,"k":"fix","lat":25.2001,"lon":55.27,"n":5,"seg":"swift-trip-s0","speed":11.1,"utcUs":1780000001000000,"v":1}
+16316c32 {"d":[[2,0.91234,0.1,0.2,0.3,0.25]],"dur":33333,"k":"frame","n":6,"seg":"swift-trip-s0","us":100000,"v":1}
+bda09b28 {"course":0,"hacc":4.7,"k":"fix","lat":25.2002,"lon":55.27,"n":7,"seg":"swift-trip-s0","speed":11.1,"utcUs":1780000002000000,"v":1}
+d21722ad {"d":[[2,0.91234,0.1,0.2,0.3,0.25]],"dur":33333,"k":"frame","n":8,"seg":"swift-trip-s0","us":200000,"v":1}
+a0e9d32b {"course":0,"hacc":4.7,"k":"fix","lat":25.2003,"lon":55.27,"n":9,"seg":"swift-trip-s0","speed":11.1,"utcUs":1780000003000000,"v":1}
+18bbcd0a {"d":[[2,0.91234,0.1,0.2,0.3,0.25]],"dur":33333,"k":"frame","n":10,"seg":"swift-trip-s0","us":300000,"v":1}
+ff3991bd {"course":0,"hacc":4.7,"k":"fix","lat":25.2004,"lon":55.27,"n":11,"seg":"swift-trip-s0","speed":11.1,"utcUs":1780000004000000,"v":1}
+fccac4cf {"d":[[2,0.91234,0.1,0.2,0.3,0.25]],"dur":33333,"k":"frame","n":12,"seg":"swift-trip-s0","us":400000,"v":1}
+80700171 {"course":0,"hacc":4.7,"k":"fix","lat":25.200499999999998,"lon":55.27,"n":13,"seg":"swift-trip-s0","speed":11.1,"utcUs":1780000005000000,"v":1}
+512b0bac {"d":[[2,0.91234,0.1,0.2,0.3,0.25]],"dur":33333,"k":"frame","n":14,"seg":"swift-trip-s0","us":500000,"v":1}
+1328e770 {"course":0,"hacc":4.7,"k":"fix","lat":25.200599999999998,"lon":55.27,"n":15,"seg":"swift-trip-s0","speed":11.1,"utcUs":1780000006000000,"v":1}
+75e368ff {"d":[[2,0.91234,0.1,0.2,0.3,0.25]],"dur":33333,"k":"frame","n":16,"seg":"swift-trip-s0","us":600000,"v":1}
+fb1289bb {"course":0,"hacc":4.7,"k":"fix","lat":25.200699999999998,"lon":55.27,"n":17,"seg":"swift-trip-s0","speed":11.1,"utcUs":1780000007000000,"v":1}
+d199932b {"d":[[2,0.91234,0.1,0.2,0.3,0.25]],"dur":33333,"k":"frame","n":18,"seg":"swift-trip-s0","us":700000,"v":1}
+ff1bc676 {"course":0,"hacc":4.7,"k":"fix","lat":25.2008,"lon":55.27,"n":19,"seg":"swift-trip-s0","speed":11.1,"utcUs":1780000008000000,"v":1}
+364669a4 {"d":[[2,0.91234,0.1,0.2,0.3,0.25]],"dur":33333,"k":"frame","n":20,"seg":"swift-trip-s0","us":800000,"v":1}
+f4995423 {"course":0,"hacc":4.7,"k":"fix","lat":25.2009,"lon":55.27,"n":21,"seg":"swift-trip-s0","speed":11.1,"utcUs":1780000009000000,"v":1}
+72d2bfbc {"d":[[2,0.91234,0.1,0.2,0.3,0.25]],"dur":33333,"k":"frame","n":22,"seg":"swift-trip-s0","us":900000,"v":1}
+60876297 {"course":0,"hacc":4.7,"k":"fix","lat":25.201,"lon":55.27,"n":23,"seg":"swift-trip-s0","speed":11.1,"utcUs":1780000010000000,"v":1}
+a0c00d32 {"d":[[2,0.91234,0.1,0.2,0.3,0.25]],"dur":33333,"k":"frame","n":24,"seg":"swift-trip-s0","us":1000000,"v":1}
+9aa3102e {"k":"snapshot","n":25,"path":"trips\/swift-trip\/photo-1.jpg","seg":"swift-trip-s0","us":400000,"v":1}
+639996f0 {"durUs":10500000,"k":"segEnd","n":26,"seg":"swift-trip-s0","v":1}
+831bac94 {"k":"tripEnd","n":27,"utcUs":1780000011000000,"v":1}

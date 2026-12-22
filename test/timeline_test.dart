@@ -135,6 +135,47 @@ void main() {
     });
   });
 
+  group('clips of one recording', () {
+    TripTimeline two(int? contA, int? contB) => TripTimeline(
+      segments: [
+        Segment(id: 'a', ordinal: 0, startUs: 0, durationUs: 2500000, continuityId: contA),
+        Segment(id: 'b', ordinal: 1, startUs: 2500000, durationUs: 2500000, continuityId: contB),
+      ],
+      fixes: [
+        for (final (i, x) in [('a', 0), ('a', 1000000), ('a', 2000000), ('b', 500000), ('b', 1500000)].indexed)
+          Fix(
+            id: '$i',
+            segmentId: x.$1,
+            localUs: x.$2,
+            point: GeoPoint(55 + i * .0001, 25),
+            haccM: 5,
+            speedMps: 10,
+          ),
+      ],
+      frames: const [],
+    );
+
+    test('position is continuous where one clip follows another', () {
+      final t = two(0, 0);
+      expect(t.locateAt(2499999)!.point.lon, closeTo(55.00025, 1e-6));
+      expect(t.locateAt(2500000)!.point.lon, closeTo(55.00025, 1e-6));
+      expect(t.locateAt(2500000)!.method, FixMethod.interpolated);
+      final whole = distanceM(const GeoPoint(55, 25), const GeoPoint(55.0004, 25));
+      expect(t.connectedDistanceM, closeTo(whole, .01));
+      expect(t.gpsCoveredUs, 4000000);
+      expect(t.fixesOf('a').length, 3);
+      expect(t.fixesOf('b').length, 2);
+    });
+
+    test('a pause is never bridged', () {
+      for (final t in [two(0, 1), two(null, null)]) {
+        expect(t.locateAt(2499999)!.method, FixMethod.nearby);
+        expect(t.connectedDistanceM, lessThan(35));
+        expect(t.gpsCoveredUs, 3000000);
+      }
+    });
+  });
+
   group('quality rules', () {
     test('end of trip holds the last segment', () {
       expect(t.resolve(99000000)!.segment.id, 'B');

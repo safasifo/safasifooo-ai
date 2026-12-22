@@ -123,9 +123,14 @@ class Segment {
     this.mediaPath,
     this.width,
     this.height,
+    this.continuityId,
   });
   final String id;
   final int ordinal;
+
+  /// Clips with the same value follow each other without a pause. Null means
+  /// the clip stands alone.
+  final int? continuityId;
 
   /// Start on the gap-free playback clock.
   final int startUs;
