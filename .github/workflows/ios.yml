@@ -1,5 +1,5 @@
-# Started by hand only. macOS runners use ten times the free minutes of Linux
-# runners in private repositories, so this never runs on its own.
+# Started by hand only, because macOS minutes can cost more than Linux ones
+# in private repositories.
 name: iPhone build
 on:
   workflow_dispatch:
