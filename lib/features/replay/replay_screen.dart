@@ -171,6 +171,12 @@ class _ReplayState extends ConsumerState<_Replay> with WidgetsBindingObserver {
     if (old.data != d) {
       _points = null;
       _heatCache = null;
+      _pieces = null;
+      _speed = speedProfile(d.timeline);
+      // Listeners rebuild, so this waits until the current build is done.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _r.updateTimeline(d.timeline);
+      });
     }
   }
 

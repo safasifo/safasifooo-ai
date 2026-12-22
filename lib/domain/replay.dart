@@ -53,16 +53,17 @@ class ReplaySnapshot {
 class ReplayCoordinator {
   ReplayCoordinator({
     required this.tripId,
-    required this.timeline,
+    required TripTimeline timeline,
     required this.engine,
-  }) {
+  }) : _timeline = timeline {
     final p = timeline.resolve(0)!;
     snapshot = ValueNotifier(_derive(p, seeking: true));
     _sub = engine.ticks.listen(_onTick);
   }
 
   final String tripId;
-  final TripTimeline timeline;
+  TripTimeline _timeline;
+  TripTimeline get timeline => _timeline;
   final PlaybackEngine engine;
   late final ValueNotifier<ReplaySnapshot> snapshot;
   late final StreamSubscription<PlayerTick> _sub;
@@ -82,6 +83,15 @@ class ReplayCoordinator {
   bool _busy = false;
 
   bool get isScrubbing => _scrubbing;
+
+  /// Takes over new results, such as a finished analysis, without disturbing
+  /// playback. The clips themselves must be the same.
+  void updateTimeline(TripTimeline next) {
+    if (_closed || identical(next, _timeline)) return;
+    assert(next.durationUs == _timeline.durationUs);
+    _timeline = next;
+    _publish(next.resolve(snapshot.value.playbackUs)!, seeking: _pending);
+  }
 
   Future<void> open() async {
     try {
