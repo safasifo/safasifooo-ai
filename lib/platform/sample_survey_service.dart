@@ -4,7 +4,6 @@ import 'package:flutter/widgets.dart';
 
 import '../domain/models.dart';
 import '../domain/trip_data.dart';
-import 'survey_api.g.dart';
 import 'survey_service.dart';
 import 'video_engine.dart';
 

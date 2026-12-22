@@ -45,6 +45,7 @@ List<Observation> buildObservations(
   Map<String, String> thumbnails = const {},
 }) {
   final out = <Observation>[];
+  final single = timeline.allFrames.length == 1;
   Observation make(Detection d, AssetClass cls, int hits) => Observation(
     key: d.key,
     cls: cls,
@@ -54,6 +55,7 @@ List<Observation> buildObservations(
     location: timeline.locate(d.segmentId, d.localUs),
     reviewed: reviewed[d.key]?.point == null ? null : reviewed[d.key],
     thumbnailPath: thumbnails[d.key],
+    singleFrame: single,
   );
   for (final t in tracks) {
     out.add(make(t.representative, t.cls, t.hits));
@@ -94,7 +96,9 @@ class ObservationFilter {
   bool accepts(Observation o) {
     if (classes.isNotEmpty && !classes.contains(o.cls)) return false;
     if (o.confidence < minConfidence) return false;
-    if (o.detection.trackId != null && o.hits < minHits) return false;
+    if (!o.singleFrame && o.detection.trackId != null && o.hits < minHits) {
+      return false;
+    }
     if (fromUs != null && o.playbackUs < fromUs!) return false;
     if (toUs != null && o.playbackUs > toUs!) return false;
     if (area != null) {

@@ -263,6 +263,7 @@ class Observation {
     this.location,
     this.reviewed,
     this.thumbnailPath,
+    this.singleFrame = false,
   });
   final String key;
   final AssetClass cls;
@@ -277,6 +278,9 @@ class Observation {
   final AssetRevision? reviewed;
   final String? thumbnailPath;
 
+  /// From a photo, where an object cannot be confirmed by a second frame.
+  final bool singleFrame;
+
   double get confidence => detection.confidence;
 
   Observation copyWith({AssetRevision? reviewed, bool clearReviewed = false}) =>
@@ -289,6 +293,7 @@ class Observation {
         location: location,
         reviewed: clearReviewed ? null : (reviewed ?? this.reviewed),
         thumbnailPath: thumbnailPath,
+        singleFrame: singleFrame,
       );
 }
 

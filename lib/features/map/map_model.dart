@@ -88,41 +88,56 @@ class MapContent {
   }
 }
 
-/// Screen-space grid clustering. Points that share one coordinate, such as
-/// several objects seen from the same spot, always end up together.
+/// Screen-space clustering: a point joins the nearest cluster within
+/// [radiusPx]. Points that share one coordinate, such as several objects seen
+/// from the same spot, always end up together.
 List<MapCluster> clusterPoints(
   List<MapPoint> points,
   double zoom, {
-  double cellPx = 44,
+  double radiusPx = 38,
 }) {
   final scale = 512 * math.pow(2, zoom) / 360;
-  final cells = <(int, int), List<MapPoint>>{};
   final out = <MapCluster>[];
+  final groups = <({double x, double y, List<MapPoint> points})>[];
+  // Buckets keep the search local when a survey has thousands of points.
+  final buckets = <(int, int), List<int>>{};
   for (final p in points) {
     // Selected, active and reviewed points stay visible on their own.
     if (p.selected || p.active || p.reviewed) {
       out.add(MapCluster(p.point, [p]));
       continue;
     }
+    final x = p.point.lon * scale;
     final y =
         math.log(math.tan(math.pi / 4 + p.point.lat * math.pi / 360)) *
         180 /
-        math.pi;
-    (cells[(
-      (p.point.lon * scale / cellPx).floor(),
-      (y * scale / cellPx).floor(),
-    )] ??= []).add(p);
+        math.pi *
+        scale;
+    final bx = (x / radiusPx).floor(), by = (y / radiusPx).floor();
+    int? best;
+    var bestD = radiusPx * radiusPx;
+    for (var i = bx - 1; i <= bx + 1; i++) {
+      for (var j = by - 1; j <= by + 1; j++) {
+        for (final g in buckets[(i, j)] ?? const <int>[]) {
+          final dx = groups[g].x - x, dy = groups[g].y - y;
+          final d = dx * dx + dy * dy;
+          if (d < bestD) {
+            bestD = d;
+            best = g;
+          }
+        }
+      }
+    }
+    if (best != null) {
+      groups[best].points.add(p);
+    } else {
+      (buckets[(bx, by)] ??= []).add(groups.length);
+      groups.add((x: x, y: y, points: [p]));
+    }
   }
-  for (final l in cells.values) {
-    out.add(
-      MapCluster(
-        GeoPoint(
-          l.fold(0.0, (s, p) => s + p.point.lon) / l.length,
-          l.fold(0.0, (s, p) => s + p.point.lat) / l.length,
-        ),
-        l,
-      ),
-    );
+  for (final g in groups) {
+    // The first member anchors the cluster, so it always sits on the route.
+    out.add(MapCluster(g.points.first.point, g.points));
   }
   return out;
 }

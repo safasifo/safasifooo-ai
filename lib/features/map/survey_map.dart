@@ -5,7 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:maplibre_gl/maplibre_gl.dart' hide Color;
+import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
@@ -30,6 +30,8 @@ typedef SurveyMapBuilder =
       VoidCallback? onUserPan,
       GeoBounds? initialBounds,
       GeoPoint? focus,
+      int fitToken,
+      ValueChanged<GeoBounds>? onBounds,
     });
 
 final surveyMapProvider = Provider<SurveyMapBuilder>(
@@ -43,6 +45,8 @@ final surveyMapProvider = Provider<SurveyMapBuilder>(
         onUserPan,
         initialBounds,
         focus,
+        fitToken = 0,
+        onBounds,
       }) => SurveyMap(
         content: content,
         onTap: onTap,
@@ -52,6 +56,8 @@ final surveyMapProvider = Provider<SurveyMapBuilder>(
         onUserPan: onUserPan,
         initialBounds: initialBounds,
         focus: focus,
+        fitToken: fitToken,
+        onBounds: onBounds,
       ),
 );
 
@@ -66,6 +72,8 @@ class SurveyMap extends ConsumerStatefulWidget {
     this.onUserPan,
     this.initialBounds,
     this.focus,
+    this.fitToken = 0,
+    this.onBounds,
   });
   final MapContent content;
   final MapTap? onTap;
@@ -73,12 +81,19 @@ class SurveyMap extends ConsumerStatefulWidget {
   /// Points under a tap. Several when they overlap or are clustered.
   final ValueChanged<List<MapPoint>>? onPoints;
   final EdgeInsets padding;
+  /// Pans just enough to keep the position marker visible.
   final bool follow;
   final VoidCallback? onUserPan;
   final GeoBounds? initialBounds;
 
   /// Moves the camera when it changes to a new non-null value.
   final GeoPoint? focus;
+
+  /// Changing it frames the whole content again.
+  final int fitToken;
+
+  /// Reports the visible area whenever the camera comes to rest.
+  final ValueChanged<GeoBounds>? onBounds;
 
   @override
   ConsumerState<SurveyMap> createState() => _SurveyMapState();
@@ -92,6 +107,8 @@ class _SurveyMapState extends ConsumerState<SurveyMap> {
   double _drawnZoom = -1;
   double _bearing = 0;
   double _latitude = 25;
+  GeoPoint? _center;
+  Size _size = Size.zero;
   final _images = <String>{};
   List<MapCluster> _clusters = const [];
   Timer? _throttle;
@@ -111,7 +128,7 @@ class _SurveyMapState extends ConsumerState<SurveyMap> {
       );
     }
     if (widget.content != _drawn) _schedule();
-    if (widget.follow && !old.follow) _followNow(animate: true);
+    if (widget.fitToken != old.fitToken && _ready) _fit(animate: true);
   }
 
   @override
@@ -142,10 +159,27 @@ class _SurveyMapState extends ConsumerState<SurveyMap> {
       await c.addGeoJsonSource(s, _empty);
     }
     const round = LineLayerProperties(lineCap: 'round', lineJoin: 'round');
+    // A dark edge keeps the route apart from the grey roads below it.
+    await c.addLineLayer(
+      'ahead',
+      'ahead-edge',
+      round.copyWith(
+        const LineLayerProperties(lineColor: '#081A29', lineWidth: 9),
+      ),
+      enableInteraction: false,
+    );
+    await c.addLineLayer(
+      'done',
+      'done-edge',
+      round.copyWith(
+        const LineLayerProperties(lineColor: '#081A29', lineWidth: 9),
+      ),
+      enableInteraction: false,
+    );
     await c.addLineLayer(
       'ahead',
       'ahead-line',
-      round.copyWith(const LineLayerProperties(lineColor: '#A9B5BE', lineWidth: 4.5)),
+      round.copyWith(const LineLayerProperties(lineColor: '#C3CDD5', lineWidth: 5)),
       enableInteraction: false,
     );
     await c.addLineLayer(
@@ -277,16 +311,15 @@ class _SurveyMapState extends ConsumerState<SurveyMap> {
     return b == null || BaseMap.covers(b.center) ? _empty : gridFor(b);
   }
 
-  Future<void> _fit() async {
+  Future<void> _fit({bool animate = false}) async {
     final b = widget.initialBounds ?? GeoBounds.of(widget.content.extent);
     if (b == null) return;
+    final CameraUpdate u;
     if (b.east - b.west < 1e-5 && b.north - b.south < 1e-5) {
-      await _c!.moveCamera(CameraUpdate.newLatLngZoom(_ll(b.center), 15.5));
-      return;
-    }
-    final p = widget.padding;
-    await _c!.moveCamera(
-      CameraUpdate.newLatLngBounds(
+      u = CameraUpdate.newLatLngZoom(_ll(b.center), 15.5);
+    } else {
+      final p = widget.padding;
+      u = CameraUpdate.newLatLngBounds(
         LatLngBounds(
           southwest: LatLng(b.south, b.west),
           northeast: LatLng(b.north, b.east),
@@ -295,15 +328,21 @@ class _SurveyMapState extends ConsumerState<SurveyMap> {
         top: 40 + p.top,
         right: 36 + p.right,
         bottom: 40 + p.bottom,
-      ),
-    );
+      );
+    }
+    await (animate ? _c!.animateCamera(u) : _c!.moveCamera(u));
   }
 
-  Future<void> _followNow({bool animate = false}) async {
+  Future<void> _followNow() async {
     final p = widget.content.position;
-    if (!widget.follow || p == null || !_ready) return;
-    final u = CameraUpdate.newLatLngZoom(_ll(p), math.max(_zoom, 15.5));
-    await (animate ? _c!.animateCamera(u) : _c!.moveCamera(CameraUpdate.newLatLng(_ll(p))));
+    if (p == null || _center == null) return;
+    final w = math.max(20, _size.width / 2 - 18) * _mpp;
+    final h = math.max(20, _size.height / 2 - 18) * _mpp;
+    final dx = distanceM(p, GeoPoint(_center!.lon, p.lat));
+    final dy = distanceM(p, GeoPoint(p.lon, _center!.lat));
+    if (dx > w || dy > h) {
+      await _c!.animateCamera(CameraUpdate.newLatLng(_ll(p)));
+    }
   }
 
   static Map<String, dynamic> _lines(List<List<GeoPoint>> l) => {
@@ -496,7 +535,13 @@ class _SurveyMapState extends ConsumerState<SurveyMap> {
 
   static void _paintPoint(Canvas c, Size s, MapPoint p) {
     final o = s.center(Offset.zero);
-    final ring = p.selected || p.active ? SColors.amber : SColors.teal;
+    if (p.active && !p.selected && !p.reviewed) {
+      c
+        ..drawCircle(o, 7, Paint()..color = const Color(0xFFFFA63D))
+        ..drawCircle(o, 4, Paint()..color = const Color(0xFFFFF3DC));
+      return;
+    }
+    final ring = p.selected ? SColors.amber : SColors.teal;
     if (p.reviewed) {
       // A square marks a reviewed asset position; circles are camera positions.
       final r = RRect.fromRectAndRadius(
@@ -625,6 +670,7 @@ class _SurveyMapState extends ConsumerState<SurveyMap> {
   }
 
   void _camera(CameraPosition p) {
+    _center = GeoPoint(p.target.longitude, p.target.latitude);
     final z = p.zoom;
     if ((z - _zoom).abs() < .02 && (p.bearing - _bearing).abs() < .5) {
       _latitude = p.target.latitude;
@@ -658,7 +704,10 @@ class _SurveyMapState extends ConsumerState<SurveyMap> {
         onPointerDown: (_) => _pointerDown = true,
         onPointerUp: (_) => _pointerDown = false,
         onPointerCancel: (_) => _pointerDown = false,
-        child: Stack(
+        child: LayoutBuilder(
+          builder: (_, box) {
+            _size = box.biggest;
+            return Stack(
           fit: StackFit.expand,
           children: [
             MapLibreMap(
@@ -679,6 +728,19 @@ class _SurveyMapState extends ConsumerState<SurveyMap> {
               onCameraMove: (p) {
                 if (_pointerDown) widget.onUserPan?.call();
                 _camera(p);
+              },
+              onCameraIdle: () async {
+                if (widget.onBounds == null || !_ready) return;
+                final v = await _c!.getVisibleRegion();
+                if (!mounted) return;
+                widget.onBounds?.call(
+                  GeoBounds(
+                    v.southwest.longitude,
+                    v.southwest.latitude,
+                    v.northeast.longitude,
+                    v.northeast.latitude,
+                  ),
+                );
               },
               compassEnabled: false,
               logoEnabled: false,
@@ -703,6 +765,8 @@ class _SurveyMapState extends ConsumerState<SurveyMap> {
               child: const IgnorePointer(child: _Attribution()),
             ),
           ],
+            );
+          },
         ),
       ),
     );
