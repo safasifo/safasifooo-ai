@@ -1,6 +1,6 @@
 # Testing report
 
-22 December 2026, Flutter 3.50.4 on Linux. No iPhone, simulator or Mac was used.
+24 December 2026, Flutter 3.50.4. The Dart tests and the browser check ran on Linux on 22 December.
 
 | Check | Result |
 |---|---|
@@ -8,7 +8,9 @@
 | `flutter test` | 80 of 80 pass |
 | `tool/swift_check.sh` | Parses, type-checks against stand-ins, 12 of 12 logic checks pass |
 | Release build for the web preview | Builds |
-| iPhone build and `RunnerTests` | **Not run** |
+| iPhone build without signing (Xcode 26.6 on GitHub's Mac) | Builds, 81 MB |
+| `RunnerTests` on a simulated iPhone 17 Pro | 5 of 5 pass. The bundled YOLO11n loads in Core ML and runs on a blank picture. |
+| On a real iPhone | **Not run** |
 
 ## What the automatic tests cover
 

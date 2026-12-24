@@ -2,11 +2,10 @@
 
 ## Not verified
 
-No Mac, iPhone or signing account was available. These parts are written but have **never run**:
+The app compiles for iPhone, and its native logic tests pass on a simulated iPhone. No real iPhone has run it yet. These parts have **never run on a phone**:
 
-- The iPhone build itself. The Swift code was parsed and type-checked only against hand-written stand-ins for Apple's frameworks. Expect some compiler errors on the first real build.
 - Camera, video recording, GPS, pause, clip roll-over and phone-call interruptions
-- YOLO11n through Core ML: correctness, speed and heat
+- YOLO11n through Core ML on real pictures: correctness, speed and heat
 - MapLibre and video playback on iOS
 - Accuracy of video and GPS sync with real recordings
 - Battery use, long recordings and low storage
