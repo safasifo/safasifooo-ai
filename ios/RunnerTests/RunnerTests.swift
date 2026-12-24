@@ -15,11 +15,17 @@ struct RunnerTests {
 
   @Test func letterboxMapsBoxesBack() throws {
     let k = Letterbox(width: 1920, height: 1080, side: 640)
-    let b = try #require(
-      k.toSource(
-        cx: (1056.0 / 3) / 640, cy: (594.0 / 3 + 140) / 640, w: 64.0 / 640, h: 36.0 / 640))
-    #expect(abs(b.x - 0.5) < 1e-9 && abs(b.y - 0.5) < 1e-9)
-    #expect(abs(b.w - 0.1) < 1e-9 && abs(b.h - 0.1) < 1e-9)
+    // Source pixel (1056, 594), 192 by 108, seen through the letterbox.
+    let cx: Double = 352.0 / 640.0
+    let cy: Double = 338.0 / 640.0
+    let w: Double = 64.0 / 640.0
+    let h: Double = 36.0 / 640.0
+    let mapped = k.toSource(cx: cx, cy: cy, w: w, h: h)
+    let b = try #require(mapped)
+    #expect(abs(b.x - 0.5) < 1e-9)
+    #expect(abs(b.y - 0.5) < 1e-9)
+    #expect(abs(b.w - 0.1) < 1e-9)
+    #expect(abs(b.h - 0.1) < 1e-9)
     #expect(k.toSource(cx: 0.5, cy: 0.05, w: 0.1, h: 0.05) == nil)
   }
 
@@ -33,7 +39,10 @@ struct RunnerTests {
     let c = Crop.around(
       CGRect(x: 1900, y: 1000, width: 20, height: 80), in: CGSize(width: 1920, height: 1080),
       aspect: 1.625)
-    #expect(c.minX >= 0 && c.minY >= 0 && c.maxX <= 1920.001 && c.maxY <= 1080.001)
+    #expect(c.minX >= 0)
+    #expect(c.minY >= 0)
+    #expect(c.maxX <= 1920.001)
+    #expect(c.maxY <= 1080.001)
   }
 
   /// Loads the bundled model for real and runs it on a blank picture.

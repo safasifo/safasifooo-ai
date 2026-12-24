@@ -12,7 +12,7 @@ on:
 permissions:
   contents: read
 jobs:
-  ios:
+  app:
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 45
     steps:
@@ -44,8 +44,48 @@ jobs:
           name: SafasifoooAI-unsigned
           path: out/SafasifoooAI-unsigned.ipa
           retention-days: 14
-      - name: Native tests on a simulator
+
+  simulator:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: 3.50.4, channel: stable, cache: true }
+      - run: flutter pub get --enforce-lockfile
+      - name: Start a simulated iPhone
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(d['udid'] for v in json.load(sys.stdin)['devices'].values() for d in v if 'iPhone' in d['name'] and 'Pro' in d['name']))")
+          echo "SIM=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id"
+          xcrun simctl bootstatus "$id"
+      - name: Native tests, including the bundled detector
         run: |
           flutter build ios --simulator --debug
-          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(d['udid'] for v in json.load(sys.stdin)['devices'].values() for d in v if 'iPhone' in d['name']))")
-          xcodebuild test -workspace ios/Runner.xcworkspace -scheme Runner -destination "id=$id" CODE_SIGNING_ALLOWED=NO
+          set -o pipefail
+          xcodebuild test -quiet -workspace ios/Runner.xcworkspace -scheme Runner -destination "id=$SIM" CODE_SIGNING_ALLOWED=NO
+      - name: Tour of the real app
+        if: always()
+        run: |
+          mkdir -p shots
+          ( while true; do
+              xcrun simctl io "$SIM" screenshot --type=png "shots/$(date +%H%M%S).png" >/dev/null 2>&1
+              sleep 4
+            done ) &
+          camera=$!
+          code=0
+          flutter test integration_test/tour_test.dart -d "$SIM" || code=$?
+          kill "$camera"
+          exit "$code"
+      - name: Print small pictures of the tour
+        if: always()
+        run: |
+          cd shots && last=
+          for f in $(ls *.png | tail -40); do
+            sips -s format jpeg -s formatOptions 45 --resampleWidth 260 "$f" --out s.jpg >/dev/null
+            sum=$(shasum s.jpg | cut -c1-12)
+            [ "$sum" = "$last" ] && continue
+            last=$sum
+            echo "PICTURE ${f%.png}"
+            base64 -i s.jpg | fold -w 3000 | sed 's/^/PIC /'
+          done
