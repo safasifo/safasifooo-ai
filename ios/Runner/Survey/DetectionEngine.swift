@@ -102,8 +102,8 @@ final class DetectionEngine {
   /// Draws the image centred on grey, as the model saw it in training.
   private func render(_ image: CIImage, _ box: Letterbox) throws -> CVPixelBuffer {
     let side = Self.side
-    let pool = try lock.withLock { () throws -> CVPixelBufferPool in
-      if let pool { return pool }
+    let shared = try lock.withLock { () throws -> CVPixelBufferPool in
+      if let ready = self.pool { return ready }
       var p: CVPixelBufferPool?
       CVPixelBufferPoolCreate(
         nil, nil,
@@ -113,11 +113,11 @@ final class DetectionEngine {
           kCVPixelBufferIOSurfacePropertiesKey: [String: Any](),
         ] as CFDictionary, &p)
       guard let p else { throw SurveyError.make("no_memory", "Not enough memory to detect objects.") }
-      pool = p
+      self.pool = p
       return p
     }
     var buffer: CVPixelBuffer?
-    CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer)
+    CVPixelBufferPoolCreatePixelBuffer(nil, shared, &buffer)
     guard let buffer else {
       throw SurveyError.make("no_memory", "Not enough memory to detect objects.")
     }
