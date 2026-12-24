@@ -29,6 +29,16 @@ jobs:
           mkdir -p out/Payload
           cp -R build/ios/iphoneos/Runner.app out/Payload/
           cd out && zip -qry SafasifoooAI-unsigned.ipa Payload
+      - name: Inspect the app
+        run: |
+          app=out/Payload/Runner.app
+          plutil -p "$app/Info.plist" | grep -E 'CFBundle(Identifier|DisplayName|ShortVersionString|Version)"|MinimumOSVersion|UIDeviceFamily|UsageDescription'
+          lipo -archs "$app/Runner"
+          ls "$app/Frameworks"
+          find "$app" -path '*yolo11n*' -name weight.bin -exec shasum -a 256 {} +
+          find "$app" -name 'PrivacyInfo.xcprivacy' -maxdepth 1
+          find "$app" -name '*.mp4' -o -name '*.geojson'
+          du -sh "$app"
       - uses: actions/upload-artifact@v4
         with:
           name: SafasifoooAI-unsigned
