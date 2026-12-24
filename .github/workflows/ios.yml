@@ -3,25 +3,39 @@
 name: iPhone build
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Hosted Mac. Intel ones are often free when Apple silicon is busy.
+        type: choice
+        default: macos-26-intel
+        options: [macos-26-intel, macos-26, macos-15-intel, macos-15]
 permissions:
   contents: read
 jobs:
   ios:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with: { flutter-version: 3.50.4, channel: stable, cache: true }
       - run: flutter pub get --enforce-lockfile
+      - name: Show versions
+        run: xcodebuild -version && flutter --version
       - name: Build without signing
         run: flutter build ios --release --no-codesign
+      - name: Pack the app file
+        run: |
+          mkdir -p out/Payload
+          cp -R build/ios/iphoneos/Runner.app out/Payload/
+          cd out && zip -qry SafasifoooAI-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SafasifoooAI-unsigned
+          path: out/SafasifoooAI-unsigned.ipa
+          retention-days: 14
       - name: Native tests on a simulator
         run: |
           flutter build ios --simulator --debug
           id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print(next(d['udid'] for v in json.load(sys.stdin)['devices'].values() for d in v if 'iPhone' in d['name']))")
           xcodebuild test -workspace ios/Runner.xcworkspace -scheme Runner -destination "id=$id" CODE_SIGNING_ALLOWED=NO
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Runner-unsigned
-          path: build/ios/iphoneos/Runner.app
