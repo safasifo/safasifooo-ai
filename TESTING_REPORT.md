@@ -10,6 +10,7 @@
 | Release build for the web preview | Builds |
 | iPhone build without signing (Xcode 26.6 on GitHub's Mac) | Builds, 81 MB |
 | `RunnerTests` on a simulated iPhone 17 Pro | 5 of 5 pass. The bundled YOLO11n loads in Core ML and runs on a blank picture. |
+| Tour of the app on a simulated iPhone 17 Pro (Intel Mac) | Passes: both sample replays play, and the map, analytics, trips, recording and smart photo screens open without errors. Roads and route lines were missing from the map in the pictures of an earlier tour. |
 | On a real iPhone | **Not run** |
 
 ## What the automatic tests cover

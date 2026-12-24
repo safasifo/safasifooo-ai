@@ -13,6 +13,10 @@ The app compiles for iPhone, and its native logic tests pass on a simulated iPho
 - Opening the exports in ArcGIS Pro or QGIS
 - Android. The project folder exists, but there is no native recorder for it.
 
+## Open question
+
+On GitHub's simulated iPhone the map showed names, dots and the position, but no roads or route lines. It is not known yet whether a real iPhone draws them.
+
 ## Limits of this version
 
 | Limit | Effect |
