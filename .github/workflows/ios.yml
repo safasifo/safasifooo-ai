@@ -90,19 +90,25 @@ jobs:
           xcrun simctl bootstatus "$SIM"
           xcrun simctl install "$SIM" build/ios/iphonesimulator/Runner.app
           xcrun simctl privacy "$SIM" grant all com.safafrhna.safasifoooAi
-          flutter devices
       - name: Tour of the real app
         run: |
-          mkdir -p shots
-          ( while true; do
-              xcrun simctl io "$SIM" screenshot --type=png "shots/$(date +%H%M%S).png" >/dev/null 2>&1
-              sleep 4
-            done ) &
-          camera=$!
-          code=0
-          flutter test integration_test/tour_test.dart -d "$SIM" --timeout 20m || code=$?
-          kill "$camera"
-          exit "$code"
+          mkdir -p shots; touch tour.log
+          app=com.safafrhna.safasifoooAi
+          # The test app runs on its own and reports through the system log.
+          xcrun simctl spawn "$SIM" log stream --level debug --style compact \
+            --predicate 'process == "Runner" AND eventMessage CONTAINS "flutter"' >> tour.log 2>&1 &
+          logger=$!
+          sleep 5
+          xcrun simctl launch --console-pty "$SIM" "$app" >> tour.log 2>&1 &
+          for i in $(seq 1 150); do
+            perl -e 'alarm 25; exec @ARGV' xcrun simctl io "$SIM" screenshot --type=png \
+              "shots/$(date +%H%M%S).png" >/dev/null 2>&1 || true
+            grep -qE 'All tests passed|Some tests failed' tour.log && break
+            sleep 3
+          done
+          kill "$logger" || true
+          grep -E 'flutter|TOUR|passed|failed' tour.log | cut -c1-400 | tail -150
+          grep -q 'All tests passed' tour.log
       - name: Print small pictures of the tour
         if: always()
         run: |
