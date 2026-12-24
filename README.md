@@ -8,7 +8,7 @@ There is no server, account, paid API or cloud processing. Nothing leaves the ph
 
 All V1 screens and the native iPhone code are written. The Dart app has been tested automatically and in a browser. **The app has never been compiled for iPhone or run on one**, because no Mac was available. Read [KNOWN_ISSUES.md](KNOWN_ISSUES.md) before a field test.
 
-The bundled YOLO11n model is AGPL-3.0. Read [LICENSES.md](LICENSES.md) before you give the app to anyone.
+The bundled YOLO11n model is AGPL-3.0. Read [LICENSES.md](LICENSES.md) before you give the app to anyone. The licence text is in `assets/models/YOLO11n-LICENSE.txt`. No licence has been chosen yet for the app's own code.
 
 ## Run it
 
