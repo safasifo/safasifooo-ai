@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -123,12 +124,16 @@ class _SurveyMapState extends ConsumerState<SurveyMap> {
   void didUpdateWidget(SurveyMap old) {
     super.didUpdateWidget(old);
     if (widget.focus != null && widget.focus != old.focus) {
-      _c?.animateCamera(
-        CameraUpdate.newLatLngZoom(_ll(widget.focus!), math.max(_zoom, 15.5)),
+      final to = CameraUpdate.newLatLngZoom(
+        _ll(widget.focus!),
+        math.max(_zoom, 15.5),
       );
+      _whileOpen(() async => _c?.animateCamera(to));
     }
     if (widget.content != _drawn) _schedule();
-    if (widget.fitToken != old.fitToken && _ready) _fit(animate: true);
+    if (widget.fitToken != old.fitToken && _ready) {
+      _whileOpen(() => _fit(animate: true));
+    }
   }
 
   @override
@@ -140,7 +145,20 @@ class _SurveyMapState extends ConsumerState<SurveyMap> {
   /// At most 20 updates a second, however fast the timeline publishes.
   void _schedule() {
     if (!_ready || (_throttle?.isActive ?? false)) return;
-    _throttle = Timer(const Duration(milliseconds: 50), _draw);
+    _throttle = Timer(
+      const Duration(milliseconds: 50),
+      () => _whileOpen(_draw),
+    );
+  }
+
+  /// Talking to the native map takes a moment. When the person leaves the
+  /// screen in between, the answer is an error that means nothing any more.
+  Future<void> _whileOpen(Future<void> Function() work) async {
+    try {
+      await work();
+    } on PlatformException {
+      if (mounted) rethrow;
+    }
   }
 
   static LatLng _ll(GeoPoint p) => LatLng(p.lat, p.lon);
@@ -722,14 +740,14 @@ class _SurveyMapState extends ConsumerState<SurveyMap> {
                 zoom: 12,
               ),
               onMapCreated: (c) => _c = c,
-              onStyleLoadedCallback: _onStyle,
+              onStyleLoadedCallback: () => _whileOpen(_onStyle),
               onMapClick: _tap,
               trackCameraPosition: true,
               onCameraMove: (p) {
                 if (_pointerDown) widget.onUserPan?.call();
                 _camera(p);
               },
-              onCameraIdle: () async {
+              onCameraIdle: () => _whileOpen(() async {
                 if (widget.onBounds == null || !_ready) return;
                 final v = await _c!.getVisibleRegion();
                 if (!mounted) return;
@@ -741,7 +759,7 @@ class _SurveyMapState extends ConsumerState<SurveyMap> {
                     v.northeast.latitude,
                   ),
                 );
-              },
+              }),
               compassEnabled: false,
               logoEnabled: false,
               tiltGesturesEnabled: false,
