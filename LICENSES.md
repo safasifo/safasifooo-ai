@@ -6,6 +6,8 @@ Checked on 22 December 2026. This is a developer's review, not legal advice.
 
 **YOLO11n (Ultralytics): AGPL-3.0, or a paid Enterprise licence.** The weights are inside the app. Giving the app to others, also through TestFlight, means offering the app's complete source code under AGPL-3.0. That rules out closed-source distribution without the paid licence. Private use on your own phone is not affected.
 
+**Decision, 24 December 2026:** Safa keeps YOLO11n for testing. This must be settled again before anyone else receives the app.
+
 Free way out: a permissively licensed detector such as YOLOX (Apache-2.0). It needs a new decoder and its own tests. See [AI_INTEGRATION.md](AI_INTEGRATION.md).
 
 ## Bundled content
