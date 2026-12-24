@@ -29,16 +29,17 @@ final class SegmentWriter {
     firstHostUs = hostUs
     // UTC of the first frame, not of the moment this code runs.
     startUtcUs = SurveyClock.utcUs - (SurveyClock.hostUs - hostUs)
-    width = CVPixelBufferGetWidth(pixels)
-    height = CVPixelBufferGetHeight(pixels)
+    let w = CVPixelBufferGetWidth(pixels), h = CVPixelBufferGetHeight(pixels)
+    width = w
+    height = h
     let url = try SurveyFiles.url(relativePath)
     try? FileManager.default.removeItem(at: url)
     writer = try AVAssetWriter(outputURL: url, fileType: .mov)
     writer.movieFragmentInterval = CMTime(value: 1, timescale: 1)
-    let rate = width * height >= 1920 * 1080 ? 9_000_000 : 5_000_000
+    let rate = w * h >= 1920 * 1080 ? 9_000_000 : 5_000_000
     func settings(_ codec: AVVideoCodecType) -> [String: Any] {
       [
-        AVVideoCodecKey: codec, AVVideoWidthKey: width, AVVideoHeightKey: height,
+        AVVideoCodecKey: codec, AVVideoWidthKey: w, AVVideoHeightKey: h,
         AVVideoCompressionPropertiesKey: [
           AVVideoAverageBitRateKey: rate,
           // A key frame each second keeps scrubbing quick.
