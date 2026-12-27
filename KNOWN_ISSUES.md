@@ -2,10 +2,11 @@
 
 ## Not verified
 
-The app compiles for iPhone, and its native logic tests pass on a simulated iPhone. No real iPhone has run it yet. These parts have **never run on a phone**:
+Safa reported on 27 December 2026 that version 0.1.0 works on an iPhone 16 Pro. Nobody has checked these parts one by one on a phone yet:
 
 - Camera, video recording, GPS, pause, clip roll-over and phone-call interruptions
-- YOLO11n through Core ML on real pictures: correctness, speed and heat
+- Both detectors through Core ML on your own streets: correctness, speed, heat and battery
+- Zoom: lens switching, zooming while recording, and photos taken while zoomed
 - MapLibre and video playback on iOS
 - Accuracy of video and GPS sync with real recordings
 - Battery use, long recordings and low storage
@@ -27,7 +28,9 @@ On GitHub's simulated iPhone the map showed names, dots and the position, but no
 | Background | Recording needs the app open and on screen. |
 | Offline maps | Only Dubai and Vaughan have streets. Elsewhere the route appears on an empty grid. |
 | Export | The package has data and a report, not the original video. |
-| Object types | Ten COCO classes. No lamp posts, potholes or most road signs. |
+| Object types | Ten road classes plus tree, billboard and building. No lamp posts, potholes or most road signs. |
+| Trees and buildings | Rows of trees and joined buildings often become one box. Counts are observations, not an inventory. |
+| Sample journeys | They were made before the scenery model, so they show no trees, billboards or buildings. |
 | Sound | Never recorded, on purpose. |
 
 ## Preview in a browser

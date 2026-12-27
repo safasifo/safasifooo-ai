@@ -1,7 +1,7 @@
 name: safasifooo_ai
 description: "Offline-first road and asset survey for iPhone, with synchronised video and map replay."
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
   sdk: ^3.14.4
@@ -50,6 +50,9 @@ flutter:
     - assets/models/yolo11n.mlpackage/
     - assets/models/yolo11n.mlpackage/Data/com.apple.CoreML/
     - assets/models/yolo11n.mlpackage/Data/com.apple.CoreML/weights/
+    - assets/models/scenery.mlpackage/
+    - assets/models/scenery.mlpackage/Data/com.apple.CoreML/
+    - assets/models/scenery.mlpackage/Data/com.apple.CoreML/weights/
   fonts:
     - family: Figtree
       fonts:

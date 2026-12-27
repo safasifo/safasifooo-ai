@@ -18,6 +18,7 @@ import '../replay/detection_overlay.dart';
 import '../replay/replay_screen.dart' show leave, compass;
 import '../trips/trip_actions.dart';
 import 'recording_controller.dart';
+import 'zoom.dart';
 
 class RecordingScreen extends ConsumerStatefulWidget {
   const RecordingScreen({super.key, this.gpsOnly = false, this.sample = false});
@@ -116,7 +117,9 @@ class _RecordingScreenState extends ConsumerState<RecordingScreen> {
       builder: (context, s, _) => PopScope(
         canPop: !s.active && s.phase != NativeState.finalizing,
         onPopInvokedWithResult: (did, _) {
-          if (!did && s.active) showMessage(context, 'Stop the recording first');
+          if (!did && s.active) {
+            showMessage(context, 'Stop the recording first');
+          }
         },
         child: Scaffold(
           backgroundColor: SColors.navyDeep,
@@ -198,8 +201,7 @@ class _Blocked extends StatelessWidget {
                   if (s.block == CaptureBlock.unsupported)
                     PrimaryButton(
                       label: 'Preview with the sample',
-                      onTap: () =>
-                          context.pushReplacement('/record?sample=1'),
+                      onTap: () => context.pushReplacement('/record?sample=1'),
                     )
                   else
                     PrimaryButton(label: 'Try again', onTap: onRetry),
@@ -247,7 +249,9 @@ class _Blocked extends StatelessWidget {
   }
   if (s.reducedPrecision || f.haccM > 30) {
     return (
-      text: s.reducedPrecision ? 'Precise GPS off' : 'Weak GPS ±${f.haccM.round()} m',
+      text: s.reducedPrecision
+          ? 'Precise GPS off'
+          : 'Weak GPS ±${f.haccM.round()} m',
       color: SColors.amber,
       icon: Icons.near_me_rounded,
     );
@@ -284,7 +288,7 @@ class _VideoBody extends ConsumerWidget {
         final t = FrameTransform(src, view, fit: BoxFit.cover);
         final shown = [
           for (final b in s.boxes)
-            if (b.confidence >= set.minConfidence &&
+            if (b.confidence >= b.cls.threshold(set.minConfidence) &&
                 (set.classes.isEmpty || set.classes.contains(b.cls)))
               b,
         ];
@@ -328,6 +332,10 @@ class _VideoBody extends ConsumerWidget {
                 ),
               ),
             ),
+            Positioned.fromRect(
+              rect: Offset.zero & view,
+              child: PinchZoom(controller: c),
+            ),
             Positioned(
               left: pad.left + 18,
               right: pad.right + 18,
@@ -340,7 +348,9 @@ class _VideoBody extends ConsumerWidget {
                 right: 0,
                 top: pad.top + 66,
                 child: const Center(
-                  child: SampleBadge(label: 'Simulated camera, nothing is saved'),
+                  child: SampleBadge(
+                    label: 'Simulated camera, nothing is saved',
+                  ),
                 ),
               ),
             Positioned(
@@ -348,17 +358,33 @@ class _VideoBody extends ConsumerWidget {
               right: pad.right,
               bottom: pad.bottom + (wide ? 10 : 26),
               child: wide
-                  ? Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: Row(
-                        children: [
-                          Expanded(child: _Telemetry(s: s, settings: set)),
-                          _Controls(c: c, s: s, onStop: onStop, compact: true),
-                        ],
-                      ),
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ZoomBar(controller: c, state: s),
+                        const SizedBox(height: 8),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: _Telemetry(s: s, settings: set),
+                              ),
+                              _Controls(
+                                c: c,
+                                s: s,
+                                onStop: onStop,
+                                compact: true,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     )
                   : Column(
                       children: [
+                        ZoomBar(controller: c, state: s),
+                        const SizedBox(height: 14),
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 30),
                           child: _Telemetry(s: s, settings: set),
@@ -666,7 +692,9 @@ class _GpsBody extends ConsumerWidget {
                           SecondaryButton(
                             icon: Icons.add_location_alt_rounded,
                             label: 'Waypoint',
-                            onTap: s.active ? () => c.note('waypoint', '') : null,
+                            onTap: s.active
+                                ? () => c.note('waypoint', '')
+                                : null,
                           ),
                           SecondaryButton(
                             icon: Icons.edit_note_rounded,
@@ -722,7 +750,10 @@ class _GpsControls extends StatelessWidget {
       );
     }
     if (!s.active) {
-      return const SizedBox(height: 56, child: Center(child: CircularProgressIndicator()));
+      return const SizedBox(
+        height: 56,
+        child: Center(child: CircularProgressIndicator()),
+      );
     }
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,

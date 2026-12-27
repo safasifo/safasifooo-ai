@@ -12,7 +12,7 @@ void registerBundledLicences() {
       'Whisper font',
     ], await rootBundle.loadString('assets/fonts/Whisper-OFL.txt'));
     yield const LicenseEntryWithLineBreaks(
-      ['YOLO11n model (Ultralytics)'],
+      ['YOLO11n and YOLOv8s models (Ultralytics)'],
       'Copyright Ultralytics. Licensed under the GNU Affero General Public '
       'License, version 3.0 (AGPL-3.0).\n\n'
       'Full text: https://www.gnu.org/licenses/agpl-3.0.html\n'

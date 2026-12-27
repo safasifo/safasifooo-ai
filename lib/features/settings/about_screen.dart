@@ -5,7 +5,7 @@ import '../../widgets/brand.dart';
 import '../../widgets/components.dart';
 import '../replay/replay_screen.dart' show leave;
 
-const appVersion = '0.1.0';
+const appVersion = '0.2.0';
 
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});

@@ -683,6 +683,63 @@ class PhotoResult {
   }
 }
 
+/// Zoom as a person knows it: 1 is the main camera.
+class ZoomRange {
+  ZoomRange({
+    required this.min,
+    required this.max,
+    required this.lenses,
+  });
+
+  double min;
+
+  double max;
+
+  /// Factors at which a real lens starts, so no detail is lost there.
+  List<double> lenses;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      min,
+      max,
+      lenses,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static ZoomRange decode(Object result) {
+    result as List<Object?>;
+    return ZoomRange(
+      min: result[0]! as double,
+      max: result[1]! as double,
+      lenses: (result[2]! as List<Object?>).cast<double>(),
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! ZoomRange || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(min, other.min) && _deepEquals(max, other.max) && _deepEquals(lenses, other.lenses);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'ZoomRange(min: $min, max: $max, lenses: $lenses)';
+  }
+}
+
 
 class _PigeonCodec extends StandardMessageCodec {
   const _PigeonCodec();
@@ -721,6 +778,9 @@ class _PigeonCodec extends StandardMessageCodec {
     }    else if (value is PhotoResult) {
       buffer.putUint8(138);
       writeValue(buffer, value.encode());
+    }    else if (value is ZoomRange) {
+      buffer.putUint8(139);
+      writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
     }
@@ -751,6 +811,8 @@ class _PigeonCodec extends StandardMessageCodec {
         return ThumbRequest.decode(readValue(buffer)!);
       case 138:
         return PhotoResult.decode(readValue(buffer)!);
+      case 139:
+        return ZoomRange.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
     }
@@ -826,6 +888,44 @@ class CaptureApi {
     )
     ;
     return pigeonVar_replyValue! as Capabilities;
+  }
+
+  /// What the prepared camera can do. Without a camera the range is 1 to 1.
+  Future<ZoomRange> zoomRange() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.safasifooo_ai.CaptureApi.zoomRange$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as ZoomRange;
+  }
+
+  /// Zooms the camera itself, so preview, video, photos and detection all
+  /// get the closer picture. [glide] moves there smoothly.
+  Future<void> setZoom(double factor, bool glide) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.safasifooo_ai.CaptureApi.setZoom$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[factor, glide]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   /// Starts the preview. Recording has not begun when this returns.

@@ -95,7 +95,7 @@ class ObservationFilter {
 
   bool accepts(Observation o) {
     if (classes.isNotEmpty && !classes.contains(o.cls)) return false;
-    if (o.confidence < minConfidence) return false;
+    if (o.confidence < o.cls.threshold(minConfidence)) return false;
     if (!o.singleFrame && o.detection.trackId != null && o.hits < minHits) {
       return false;
     }
@@ -126,6 +126,7 @@ class ObservationFilter {
   Map<String, Object?> toJson() => {
     'classes': [for (final c in classes) c.label],
     'minConfidence': minConfidence,
+    'minConfidenceScenery': AssetClass.tree.threshold(minConfidence),
     'fromUs': fromUs,
     'toUs': toUs,
     'minHits': minHits,
@@ -209,7 +210,7 @@ TripStats computeStats(TripData d, ObservationFilter filter) {
   for (final f in t.allFrames) {
     analysed += f.durationUs;
     for (final x in f.detections) {
-      if (x.confidence >= filter.minConfidence &&
+      if (x.confidence >= x.cls.threshold(filter.minConfidence) &&
           (filter.classes.isEmpty || filter.classes.contains(x.cls))) {
         boxes++;
       }

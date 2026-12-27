@@ -40,6 +40,8 @@ final class CaptureService: NSObject, CaptureApi, AVCaptureVideoDataOutputSample
   private let setup = DispatchQueue(label: "survey.setup", qos: .userInitiated)
   private let samples = DispatchQueue(label: "survey.samples", qos: .userInteractive)
   private let inference = DispatchQueue(label: "survey.inference", qos: .userInitiated)
+  /// Owned by `setup`.
+  private var device: AVCaptureDevice?
   private let video = AVCaptureVideoDataOutput()
   private let photo = AVCapturePhotoOutput()
   private let location: LocationService
@@ -162,6 +164,7 @@ final class CaptureService: NSObject, CaptureApi, AVCaptureVideoDataOutputSample
         setup.async {
           do {
             try self.buildSession(config)
+            try self.tuneCamera(fps: config.fps)
             if !self.session.isRunning { self.session.startRunning() }
             c.resume()
           } catch { c.resume(throwing: error) }
@@ -188,8 +191,15 @@ final class CaptureService: NSObject, CaptureApi, AVCaptureVideoDataOutputSample
     session.sessionPreset = c.height >= 1080 && session.canSetSessionPreset(.hd1920x1080)
       ? .hd1920x1080 : .hd1280x720
     guard session.inputs.isEmpty else { return }
+    // The virtual cameras move to the real telephoto and ultra wide lenses by
+    // themselves while zooming.
+    let kinds: [AVCaptureDevice.DeviceType] = [
+      .builtInTripleCamera, .builtInDualWideCamera, .builtInDualCamera, .builtInWideAngleCamera,
+    ]
     guard
-      let camera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back)
+      let camera = kinds.lazy.compactMap({
+        AVCaptureDevice.default($0, for: .video, position: .back)
+      }).first
     else { throw SurveyError.make("no_camera", "No rear camera was found.") }
     let input = try AVCaptureDeviceInput(device: camera)
     video.videoSettings = [
@@ -204,19 +214,77 @@ final class CaptureService: NSObject, CaptureApi, AVCaptureVideoDataOutputSample
     session.addOutput(video)
     session.addOutput(photo)
     photo.maxPhotoQualityPrioritization = .quality
+    device = camera
+  }
+
+  /// Runs after the session is committed, because only then is the camera's
+  /// final format known. Every visit starts at the main lens.
+  private func tuneCamera(fps: Int64) throws {
+    guard let camera = device else { return }
     if let size = camera.activeFormat.supportedMaxPhotoDimensions.last {
       photo.maxPhotoDimensions = size
     }
     try camera.lockForConfiguration()
-    let step = CMTime(value: 1, timescale: CMTimeScale(max(1, c.fps)))
+    let step = CMTime(value: 1, timescale: CMTimeScale(max(1, fps)))
     if camera.activeFormat.videoSupportedFrameRateRanges.contains(where: {
-      $0.minFrameRate <= Double(c.fps) && Double(c.fps) <= $0.maxFrameRate
+      $0.minFrameRate <= Double(fps) && Double(fps) <= $0.maxFrameRate
     }) {
       camera.activeVideoMinFrameDuration = step
       camera.activeVideoMaxFrameDuration = step
     }
     if camera.isFocusModeSupported(.continuousAutoFocus) { camera.focusMode = .continuousAutoFocus }
+    camera.videoZoomFactor = Self.mainLens(camera)
     camera.unlockForConfiguration()
+  }
+
+  // MARK: - Zoom
+
+  /// The camera counts from its widest lens. People count from the main one,
+  /// so this is the camera's own factor for "1x".
+  private static func mainLens(_ d: AVCaptureDevice) -> CGFloat {
+    let i = d.constituentDevices.firstIndex { $0.deviceType == .builtInWideAngleCamera } ?? 0
+    let starts = d.virtualDeviceSwitchOverVideoZoomFactors
+    return i > 0 && i <= starts.count ? CGFloat(starts[i - 1].doubleValue) : 1
+  }
+
+  /// More than this only enlarges blur.
+  private static let maxZoom: CGFloat = 15
+
+  func zoomRange() async throws -> ZoomRange {
+    await withCheckedContinuation { (c: CheckedContinuation<ZoomRange, Never>) in
+      setup.async {
+        guard let d = self.device else {
+          return c.resume(returning: ZoomRange(min: 1, max: 1, lenses: [1]))
+        }
+        let one = Self.mainLens(d)
+        let low = d.minAvailableVideoZoomFactor / one
+        let high = min(d.maxAvailableVideoZoomFactor / one, Self.maxZoom)
+        let starts = d.virtualDeviceSwitchOverVideoZoomFactors.map { $0.doubleValue / Double(one) }
+        c.resume(
+          returning: ZoomRange(
+            min: Double(low), max: Double(high),
+            lenses: ([Double(low)] + starts).filter { $0 <= Double(high) }))
+      }
+    }
+  }
+
+  func setZoom(factor: Double, glide: Bool) throws {
+    guard factor.isFinite else { return }
+    setup.async {
+      guard let d = self.device, (try? d.lockForConfiguration()) != nil else { return }
+      defer { d.unlockForConfiguration() }
+      let one = Self.mainLens(d)
+      let low = d.minAvailableVideoZoomFactor
+      let high = min(d.maxAvailableVideoZoomFactor, Self.maxZoom * one)
+      let target = min(max(CGFloat(factor) * one, low), high)
+      if d.isRampingVideoZoom { d.cancelVideoZoomRamp() }
+      if glide {
+        // Rate is in doublings per second.
+        d.ramp(toVideoZoomFactor: target, withRate: 6)
+      } else {
+        d.videoZoomFactor = target
+      }
+    }
   }
 
   /// Turning the phone gives frames of another shape. The recording then

@@ -77,7 +77,14 @@ struct PhotoResult {
   var exifLat: Double? = nil
   var exifLon: Double? = nil
 }
+struct ZoomRange {
+  var min: Double
+  var max: Double
+  var lenses: [Double]
+}
 protocol CaptureApi {
+  func zoomRange() async throws -> ZoomRange
+  func setZoom(factor: Double, glide: Bool) throws
   /// Root folder for all recordings. Protected and excluded from backup.
   func configure(rootPath: String) throws
   func capabilities() async throws -> Capabilities

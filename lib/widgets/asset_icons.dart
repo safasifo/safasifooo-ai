@@ -14,5 +14,8 @@ extension AssetIcon on AssetClass {
     AssetClass.fireHydrant => Icons.fire_hydrant_alt_rounded,
     AssetClass.stopSign => Icons.back_hand_rounded,
     AssetClass.bench => Icons.chair_alt_rounded,
+    AssetClass.tree => Icons.park_rounded,
+    AssetClass.billboard => Icons.featured_video_rounded,
+    AssetClass.building => Icons.apartment_rounded,
   };
 }

@@ -9,6 +9,7 @@ class TrackerConfig {
     this.minCentreGate = 0.6,
     this.expiryUs = 800000,
     this.startConfidence = 0.4,
+    this.sceneryStartConfidence = 0.2,
   });
   final double minIou;
 
@@ -19,6 +20,12 @@ class TrackerConfig {
 
   /// A new track needs this score; an existing one may continue below it.
   final double startConfidence;
+
+  /// The same for trees, billboards and buildings, which score lower.
+  final double sceneryStartConfidence;
+
+  double start(AssetClass c) =>
+      c.isScenery ? sceneryStartConfidence : startConfidence;
 }
 
 class _Live {
@@ -60,9 +67,7 @@ class _Live {
         d.box.right > 0.996 ||
         d.box.bottom > 0.996;
     final score =
-        d.confidence *
-        math.min(1, math.sqrt(d.box.area) * 8) *
-        (cut ? 0.6 : 1);
+        d.confidence * math.min(1, math.sqrt(d.box.area) * 8) * (cut ? 0.6 : 1);
     if (score > _bestScore) {
       _bestScore = score;
       best = d;
@@ -136,7 +141,7 @@ class ObjectTracker {
       var t = usedD[i];
       if (t != null) {
         t.add(dets[i], localUs);
-      } else if (dets[i].confidence >= config.startConfidence) {
+      } else if (dets[i].confidence >= config.start(dets[i].cls)) {
         t = _Live('$prefix${_next++}', dets[i], localUs);
         _live.add(t);
       } else {

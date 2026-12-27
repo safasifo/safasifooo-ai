@@ -13,6 +13,7 @@ import '../replay/detection_overlay.dart';
 import '../replay/replay_screen.dart' show leave;
 import 'recording_controller.dart';
 import 'recording_screen.dart' show gpsStatus;
+import 'zoom.dart';
 
 class SmartPhotoScreen extends ConsumerStatefulWidget {
   const SmartPhotoScreen({super.key});
@@ -75,130 +76,154 @@ class _SmartPhotoScreenState extends ConsumerState<SmartPhotoScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: SColors.navyDeep,
-    body: ValueListenableBuilder(
-      valueListenable: _c,
-      builder: (context, s, _) {
-        final blocked = s.block != CaptureBlock.none;
-        final unsupported = s.block == CaptureBlock.unsupported;
-        final g = gpsStatus(s);
-        return SafeArea(
-          child: Column(
-            children: [
-              STopBar(title: 'Smart photo', onBack: () => leave(context)),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: ClipRRect(
-                    borderRadius: SRadius.card,
-                    child: blocked
-                        ? ColoredBox(
-                            color: SColors.card,
-                            child: StateMessage(
-                              icon: unsupported
-                                  ? Icons.phone_iphone_rounded
-                                  : Icons.no_photography_rounded,
-                              title: unsupported
-                                  ? 'Smart photo needs an iPhone'
-                                  : 'The camera is not available',
-                              body: unsupported
-                                  ? 'Detection runs on the iPhone itself.'
-                                  : 'You can still import a picture, or allow '
-                                        'the camera in the Settings app.',
-                            ),
-                          )
-                        : LayoutBuilder(
-                            builder: (_, box) => Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                _c.service.buildPreview(context),
-                                CustomPaint(
-                                  painter: DetectionPainter(
-                                    detections: s.boxes,
-                                    transform: FrameTransform(
-                                      s.aspect >= 1
-                                          ? const Size(1280, 720)
-                                          : const Size(720, 1280),
-                                      box.biggest,
-                                      fit: BoxFit.cover,
-                                    ),
-                                  ),
-                                ),
-                                Positioned(
-                                  left: 12,
-                                  top: 12,
-                                  child: GlassPill(
-                                    child: Row(
-                                      children: [
-                                        Icon(g.icon, size: 16, color: g.color),
-                                        const SizedBox(width: 6),
-                                        Text(g.text, style: SText.small),
+  Widget build(BuildContext context) {
+    final minConfidence = ref.watch(settingsProvider).minConfidence;
+    return Scaffold(
+      backgroundColor: SColors.navyDeep,
+      body: ValueListenableBuilder(
+        valueListenable: _c,
+        builder: (context, s, _) {
+          final blocked = s.block != CaptureBlock.none;
+          final unsupported = s.block == CaptureBlock.unsupported;
+          final g = gpsStatus(s);
+          return SafeArea(
+            child: Column(
+              children: [
+                STopBar(title: 'Smart photo', onBack: () => leave(context)),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: ClipRRect(
+                      borderRadius: SRadius.card,
+                      child: blocked
+                          ? ColoredBox(
+                              color: SColors.card,
+                              child: StateMessage(
+                                icon: unsupported
+                                    ? Icons.phone_iphone_rounded
+                                    : Icons.no_photography_rounded,
+                                title: unsupported
+                                    ? 'Smart photo needs an iPhone'
+                                    : 'The camera is not available',
+                                body: unsupported
+                                    ? 'Detection runs on the iPhone itself.'
+                                    : 'You can still import a picture, or allow '
+                                          'the camera in the Settings app.',
+                              ),
+                            )
+                          : LayoutBuilder(
+                              builder: (_, box) => Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  _c.service.buildPreview(context),
+                                  CustomPaint(
+                                    painter: DetectionPainter(
+                                      detections: [
+                                        for (final b in s.boxes)
+                                          if (b.confidence >=
+                                              b.cls.threshold(minConfidence))
+                                            b,
                                       ],
+                                      transform: FrameTransform(
+                                        s.aspect >= 1
+                                            ? const Size(1280, 720)
+                                            : const Size(720, 1280),
+                                        box.biggest,
+                                        fit: BoxFit.cover,
+                                      ),
                                     ),
                                   ),
-                                ),
-                                if (_busy)
-                                  const ColoredBox(
-                                    color: Color(0x99040C15),
-                                    child: StateMessage(
-                                      icon: Icons.auto_awesome_rounded,
-                                      title: 'Finding objects',
-                                      loading: true,
+                                  Positioned(
+                                    left: 12,
+                                    top: 12,
+                                    child: GlassPill(
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            g.icon,
+                                            size: 16,
+                                            color: g.color,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(g.text, style: SText.small),
+                                        ],
+                                      ),
                                     ),
                                   ),
-                              ],
+                                  PinchZoom(controller: _c),
+                                  Positioned(
+                                    left: 0,
+                                    right: 0,
+                                    bottom: 12,
+                                    child: Center(
+                                      child: ZoomBar(controller: _c, state: s),
+                                    ),
+                                  ),
+                                  if (_busy)
+                                    const ColoredBox(
+                                      color: Color(0x99040C15),
+                                      child: StateMessage(
+                                        icon: Icons.auto_awesome_rounded,
+                                        title: 'Finding objects',
+                                        loading: true,
+                                      ),
+                                    ),
+                                ],
+                              ),
                             ),
-                          ),
+                    ),
                   ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 18, 24, 18),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    CircleButton(
-                      icon: Icons.photo_library_outlined,
-                      label: 'Import a photo',
-                      onTap: unsupported || _busy ? null : _import,
-                    ),
-                    Pressable(
-                      label: 'Take photo',
-                      onTap: blocked || _busy
-                          ? null
-                          : () {
-                              HapticFeedback.mediumImpact();
-                              _finish(_c.service.takePhoto);
-                            },
-                      child: Container(
-                        width: 76,
-                        height: 76,
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: SColors.white, width: 3.4),
-                        ),
-                        child: const DecoratedBox(
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 18, 24, 18),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      CircleButton(
+                        icon: Icons.photo_library_outlined,
+                        label: 'Import a photo',
+                        onTap: unsupported || _busy ? null : _import,
+                      ),
+                      Pressable(
+                        label: 'Take photo',
+                        onTap: blocked || _busy
+                            ? null
+                            : () {
+                                HapticFeedback.mediumImpact();
+                                _finish(_c.service.takePhoto);
+                              },
+                        child: Container(
+                          width: 76,
+                          height: 76,
+                          padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: SColors.white,
+                            border: Border.all(
+                              color: SColors.white,
+                              width: 3.4,
+                            ),
+                          ),
+                          child: const DecoratedBox(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: SColors.white,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    CircleButton(
-                      icon: Icons.collections_rounded,
-                      label: 'Photo gallery',
-                      onTap: () => context.push('/gallery'),
-                    ),
-                  ],
+                      CircleButton(
+                        icon: Icons.collections_rounded,
+                        label: 'Photo gallery',
+                        onTap: () => context.push('/gallery'),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
-        );
-      },
-    ),
-  );
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
 }

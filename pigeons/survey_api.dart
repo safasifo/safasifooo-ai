@@ -151,6 +151,16 @@ class PhotoResult {
   double? exifLon;
 }
 
+/// Zoom as a person knows it: 1 is the main camera.
+class ZoomRange {
+  ZoomRange({required this.min, required this.max, required this.lenses});
+  double min;
+  double max;
+
+  /// Factors at which a real lens starts, so no detail is lost there.
+  List<double> lenses;
+}
+
 @HostApi()
 abstract class CaptureApi {
   /// Root folder for all recordings. Protected and excluded from backup.
@@ -161,6 +171,14 @@ abstract class CaptureApi {
 
   @async
   Capabilities requestPermissions(bool camera, bool location);
+
+  /// What the prepared camera can do. Without a camera the range is 1 to 1.
+  @async
+  ZoomRange zoomRange();
+
+  /// Zooms the camera itself, so preview, video, photos and detection all
+  /// get the closer picture. [glide] moves there smoothly.
+  void setZoom(double factor, bool glide);
 
   /// Starts the preview. Recording has not begun when this returns.
   @async

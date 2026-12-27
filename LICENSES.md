@@ -15,6 +15,7 @@ Free way out: a permissively licensed detector such as YOLOX (Apache-2.0). It ne
 | Item | Licence | What you must do |
 |---|---|---|
 | YOLO11n weights | AGPL-3.0 | See above |
+| YOLOv8s Open Images V7 weights (scenery model) | AGPL-3.0 | Same maker and same duties as YOLO11n. Training labels: Google, CC BY 4.0 |
 | Map data for Dubai and Vaughan: OpenStreetMap through Overture Maps, release 2026-12-16.0 | ODbL 1.0 | Keep "© OpenStreetMap contributors, Overture Maps Foundation" visible. Share changes to the map *data* under ODbL. App code is not affected. |
 | Vaughan sample drive: Boreas dataset, University of Toronto | CC BY 4.0 | Credit the dataset and say it was changed (cropped, resized, detected). Faces and number plates are not blurred. |
 | Sheikh Zayed Road sample and welcome picture | Made for this project with three.js | None. It is a simulation and is labelled so. |

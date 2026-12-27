@@ -5,70 +5,51 @@ import CryptoKit
 import Flutter
 import Foundation
 
-/// Runs the bundled detector. This is the only file that knows the model, so
-/// another one can replace it without changes elsewhere.
-final class DetectionEngine {
-  static let shared = DetectionEngine()
-
-  /// COCO classes used by the app. Keep in step with AssetClass in Dart.
-  private static let classes: Set<Int> = [0, 1, 2, 3, 5, 7, 9, 10, 11, 13]
-  private static let side = 640
-
-  private let lock = NSLock()
-  private var model: MLModel?
-  private var pool: CVPixelBufferPool?
-  private(set) var error: String?
+/// One bundled Core ML model and how its classes map onto the app's.
+private final class Detector {
+  let asset: String
+  let classes: [Int: Int64]
+  private(set) var model: MLModel?
   private(set) var sha256: String?
-  private let context = CIContext(options: [.cacheIntermediates: false])
 
-  var ready: Bool { lock.withLock { model != nil } }
+  init(asset: String, classes: [Int: Int64]) {
+    self.asset = asset
+    self.classes = classes
+  }
 
   /// Compiles the model once and keeps the result in the caches folder.
-  func load() {
-    lock.lock()
-    defer { lock.unlock() }
+  func load() throws {
     guard model == nil else { return }
+    let key = FlutterDartProject.lookupKey(forAsset: "assets/models/\(asset).mlpackage")
+    guard let source = Bundle.main.url(forResource: key, withExtension: nil) else {
+      throw SurveyError.make("missing_model", "The file is missing from this build.")
+    }
+    let weights = source.appendingPathComponent("Data/com.apple.CoreML/weights/weight.bin")
+    let hash = SHA256.hash(data: try Data(contentsOf: weights, options: .mappedIfSafe))
+      .map { String(format: "%02x", $0) }.joined()
+    sha256 = hash
+    let caches = try FileManager.default.url(
+      for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+    let compiled = caches.appendingPathComponent("detector-\(hash.prefix(16)).mlmodelc")
+    if !FileManager.default.fileExists(atPath: compiled.path) {
+      let fresh = try MLModel.compileModel(at: source)
+      try FileManager.default.moveItem(at: fresh, to: compiled)
+    }
+    let config = MLModelConfiguration()
+    config.computeUnits = .all
     do {
-      let key = FlutterDartProject.lookupKey(forAsset: "assets/models/yolo11n.mlpackage")
-      guard let source = Bundle.main.url(forResource: key, withExtension: nil) else {
-        error = "The detector is missing from this build."
-        return
-      }
-      let weights = source.appendingPathComponent("Data/com.apple.CoreML/weights/weight.bin")
-      let hash = SHA256.hash(data: try Data(contentsOf: weights, options: .mappedIfSafe))
-        .map { String(format: "%02x", $0) }.joined()
-      sha256 = hash
-      let caches = try FileManager.default.url(
-        for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-      let compiled = caches.appendingPathComponent("detector-\(hash.prefix(16)).mlmodelc")
-      if !FileManager.default.fileExists(atPath: compiled.path) {
-        let fresh = try MLModel.compileModel(at: source)
-        try FileManager.default.moveItem(at: fresh, to: compiled)
-      }
-      let config = MLModelConfiguration()
-      config.computeUnits = .all
-      do {
-        model = try MLModel(contentsOf: compiled, configuration: config)
-      } catch {
-        // A damaged cache is rebuilt on the next attempt.
-        try? FileManager.default.removeItem(at: compiled)
-        throw error
-      }
-      error = nil
+      model = try MLModel(contentsOf: compiled, configuration: config)
     } catch {
-      self.error = "The detector could not be loaded: \(error.localizedDescription)"
+      // A damaged cache is rebuilt on the next attempt.
+      try? FileManager.default.removeItem(at: compiled)
+      throw error
     }
   }
 
-  /// Boxes for an upright image, normalised to it.
-  func detect(_ image: CIImage, cutoff: Double, iou: Double) throws -> [NativeBox] {
-    let model = lock.withLock { self.model }
-    guard let model else {
-      throw SurveyError.make("missing_model", error ?? "The detector is not ready.")
-    }
-    let e = image.extent
-    let box = Letterbox(width: e.width, height: e.height, side: Double(Self.side))
-    let input = try render(image, box)
+  static func boxes(
+    _ model: MLModel, _ classes: [Int: Int64], in input: CVPixelBuffer, _ box: Letterbox,
+    cutoff: Double, iou: Double
+  ) throws -> [NativeBox] {
     let out = try model.prediction(
       from: MLDictionaryFeatureProvider(dictionary: [
         "image": MLFeatureValue(pixelBuffer: input),
@@ -90,13 +71,76 @@ final class DetectionEngine {
           best = c
         }
       }
-      guard score >= cutoff, Self.classes.contains(best) else { continue }
+      guard score >= cutoff, let id = classes[best] else { continue }
       let v = (0..<4).map { coord[[i, $0] as [NSNumber]].doubleValue }
       guard let b = box.toSource(cx: v[0], cy: v[1], w: v[2], h: v[3]) else { continue }
-      boxes.append(
-        NativeBox(classId: Int64(best), confidence: score, x: b.x, y: b.y, w: b.w, h: b.h))
+      boxes.append(NativeBox(classId: id, confidence: score, x: b.x, y: b.y, w: b.w, h: b.h))
     }
     return boxes
+  }
+}
+
+/// Runs the bundled detectors. This is the only file that knows the models, so
+/// others can replace them without changes elsewhere.
+final class DetectionEngine {
+  static let shared = DetectionEngine()
+
+  private static let side = 640
+
+  /// The scenery model scores lower. Keep in step with AssetClass in Dart.
+  private static let sceneryCutoff = 0.15
+
+  private let lock = NSLock()
+  // COCO classes used by the app. Keep both lists in step with AssetClass.
+  private let road = Detector(
+    asset: "yolo11n",
+    classes: [0: 0, 1: 1, 2: 2, 3: 3, 5: 5, 7: 7, 9: 9, 10: 10, 11: 11, 13: 13])
+  // Trees, billboards and buildings.
+  private let scenery = Detector(asset: "scenery", classes: [0: 1553, 1: 1046, 2: 1070])
+  private var pool: CVPixelBufferPool?
+  private(set) var error: String?
+  private let context = CIContext(options: [.cacheIntermediates: false])
+
+  /// The road model is enough to work. A missing scenery model is reported.
+  var ready: Bool { lock.withLock { road.model != nil } }
+
+  /// Fingerprints of both weight files.
+  var sha256: String? {
+    lock.withLock {
+      guard let a = road.sha256, let b = scenery.sha256 else { return nil }
+      return "\(a)+\(b)"
+    }
+  }
+
+  func load() {
+    lock.lock()
+    defer { lock.unlock() }
+    guard road.model == nil || scenery.model == nil else { return }
+    error = nil
+    do { try scenery.load() } catch {
+      self.error =
+        "Trees, billboards and buildings cannot be detected: \(error.localizedDescription)"
+    }
+    do { try road.load() } catch {
+      self.error = "The detector could not be loaded: \(error.localizedDescription)"
+    }
+  }
+
+  /// Boxes for an upright image, normalised to it.
+  func detect(_ image: CIImage, cutoff: Double, iou: Double) throws -> [NativeBox] {
+    let (first, second) = lock.withLock { (road.model, scenery.model) }
+    guard let first else {
+      throw SurveyError.make("missing_model", error ?? "The detector is not ready.")
+    }
+    let e = image.extent
+    let box = Letterbox(width: e.width, height: e.height, side: Double(Self.side))
+    let input = try render(image, box)
+    var found = try Detector.boxes(first, road.classes, in: input, box, cutoff: cutoff, iou: iou)
+    if let second {
+      found += try Detector.boxes(
+        second, scenery.classes, in: input, box, cutoff: Self.sceneryCutoff, iou: iou)
+    }
+    return found
   }
 
   /// Draws the image centred on grey, as the model saw it in training.

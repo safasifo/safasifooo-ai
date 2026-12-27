@@ -53,6 +53,15 @@ void main() {
     expect(t.update('B', 1700000, [det(.3)]).single.trackId, 't3');
   });
 
+  test('trees, billboards and buildings may start with a lower score', () {
+    final t = ObjectTracker();
+    expect(t.update('A', 0, [det(.3, p: .22, c: AssetClass.tree)]), hasLength(1));
+    expect(t.update('B', 0, [det(.3, p: .18, c: AssetClass.tree)]), isEmpty);
+    expect(AssetClass.car.threshold(.5), .5);
+    expect(AssetClass.billboard.threshold(.5), closeTo(.2, 1e-9));
+    expect(AssetClass.building.threshold(.25), .15);
+  });
+
   test('weak boxes continue a track but cannot start one', () {
     final t = ObjectTracker();
     expect(t.update('A', 0, [det(.3, p: .3)]), isEmpty);

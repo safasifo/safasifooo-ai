@@ -1,5 +1,7 @@
+import AVFoundation
 import CoreGraphics
 import CoreImage
+import Flutter
 import Foundation
 import Testing
 
@@ -50,9 +52,29 @@ struct RunnerTests {
     let engine = DetectionEngine()
     engine.load()
     #expect(engine.error == nil)
-    #expect(
-      engine.sha256 == "c9e661ad3b7c5e17e48dd9019601904b36eb2268545dba2e5fa10ad24dcfa3b7")
+    let road = "c9e661ad3b7c5e17e48dd9019601904b36eb2268545dba2e5fa10ad24dcfa3b7"
+    let scenery = "cc1b7472b19941aeaddd42c4522d45a70fe03a8935330f1f3dc731e623a4976b"
+    #expect(engine.sha256 == road + "+" + scenery)
     let grey = CIImage(color: .gray).cropped(to: CGRect(x: 0, y: 0, width: 1080, height: 1920))
     #expect(try engine.detect(grey, cutoff: 0.25, iou: 0.45).isEmpty)
+  }
+
+  /// A real street from the bundled sample, with trees, houses and cars.
+  /// The same frame gives trees at 0.71, 0.40 and 0.36 in ONNX.
+  @Test func findsTreesInARealPicture() async throws {
+    let engine = DetectionEngine()
+    engine.load()
+    let key = FlutterDartProject.lookupKey(forAsset: "assets/demo/toronto_1.mp4")
+    let url = try #require(Bundle.main.url(forResource: key, withExtension: nil))
+    let film = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+    film.requestedTimeToleranceBefore = .zero
+    film.requestedTimeToleranceAfter = .zero
+    let picture = try await film.image(at: CMTime(value: 480, timescale: 20)).image
+    let boxes = try engine.detect(CIImage(cgImage: picture), cutoff: 0.25, iou: 0.45)
+    for b in boxes { print("FOUND \(b.classId) \(b.confidence) \(b.x) \(b.y) \(b.w) \(b.h)") }
+    let trees = boxes.filter { $0.classId == 1553 && $0.confidence > 0.5 }
+    let cars = boxes.filter { $0.classId == 2 }
+    #expect(!trees.isEmpty)
+    #expect(!cars.isEmpty)
   }
 }

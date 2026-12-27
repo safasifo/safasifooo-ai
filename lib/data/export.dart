@@ -212,7 +212,7 @@ Distances are metres and speeds metres per second unless a name says otherwise.
 | location_type = manually_reviewed_asset | Position placed by a person |
 | location_method | measured, interpolated (3 s or less between fixes) or nearby (1 s or less) |
 | null geometry | GPS was unavailable at that time |
-| confidence | Detector score from 0 to 1. Not a measured probability of correctness |
+| confidence | Detector score from 0 to 1. Not a measured probability of correctness. Trees, billboards and buildings come from a second model with a lower scale |
 | track_id | One object followed through consecutive frames. Not a unique real-world object |
 ''';
 
@@ -316,10 +316,17 @@ Distances are metres and speeds metres per second unless a name says otherwise.
       child: pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
-          pw.Text(v, style: pw.TextStyle(font: font, fontSize: 20, color: navy)),
+          pw.Text(
+            v,
+            style: pw.TextStyle(font: font, fontSize: 20, color: navy),
+          ),
           pw.Text(
             k,
-            style: pw.TextStyle(font: font, fontSize: 9, color: PdfColors.grey700),
+            style: pw.TextStyle(
+              font: font,
+              fontSize: 9,
+              color: PdfColors.grey700,
+            ),
           ),
         ],
       ),
@@ -350,8 +357,14 @@ Distances are metres and speeds metres per second unless a name says otherwise.
             pw.SizedBox(height: 20),
             pw.Row(
               children: [
-                metric('Distance', '${(stats.distanceM / 1000).toStringAsFixed(2)} km'),
-                metric('Recorded', '${(stats.durationUs / 60000000).toStringAsFixed(1)} min'),
+                metric(
+                  'Distance',
+                  '${(stats.distanceM / 1000).toStringAsFixed(2)} km',
+                ),
+                metric(
+                  'Recorded',
+                  '${(stats.durationUs / 60000000).toStringAsFixed(1)} min',
+                ),
                 metric('Average speed', kmh(stats.avgKmh)),
                 metric('Highest speed', kmh(stats.maxKmh)),
               ],
@@ -362,12 +375,18 @@ Distances are metres and speeds metres per second unless a name says otherwise.
                 height: 230,
                 width: double.infinity,
                 color: PdfColor.fromHex('#EEF3F6'),
-                child: pw.CustomPaint(painter: (g, size) => _route(g, size, b, teal)),
+                child: pw.CustomPaint(
+                  painter: (g, size) => _route(g, size, b, teal),
+                ),
               ),
             pw.SizedBox(height: 4),
             pw.Text(
               'Recorded route, north up. Gaps in GPS are left open.',
-              style: pw.TextStyle(font: font, fontSize: 9, color: PdfColors.grey700),
+              style: pw.TextStyle(
+                font: font,
+                fontSize: 9,
+                color: PdfColors.grey700,
+              ),
             ),
             pw.SizedBox(height: 18),
             for (final e in stats.trackCounts.entries)
@@ -377,9 +396,15 @@ Distances are metres and speeds metres per second unless a name says otherwise.
                   children: [
                     pw.SizedBox(
                       width: 120,
-                      child: pw.Text(e.key.plural, style: pw.TextStyle(font: font, fontSize: 11)),
+                      child: pw.Text(
+                        e.key.plural,
+                        style: pw.TextStyle(font: font, fontSize: 11),
+                      ),
                     ),
-                    pw.Text('${e.value}', style: pw.TextStyle(font: font, fontSize: 11)),
+                    pw.Text(
+                      '${e.value}',
+                      style: pw.TextStyle(font: font, fontSize: 11),
+                    ),
                   ],
                 ),
               ),
@@ -388,11 +413,16 @@ Distances are metres and speeds metres per second unless a name says otherwise.
               'GPS covered ${pct(stats.gpsCoverage)} and object detection '
               '${pct(stats.analysisCoverage)} of the recording. '
               'Counts are tracks seen by the camera at a score of '
-              '${filter.minConfidence.toStringAsFixed(2)} or more, not unique '
+              '${filter.minConfidence.toStringAsFixed(2)} or more (trees, billboards '
+              'and buildings: ${AssetClass.tree.threshold(filter.minConfidence).toStringAsFixed(2)}), not unique '
               'objects. Points show where the camera was, not where an object '
               'stands. ${stats.unlocated} observations have no location. '
               'Model: ${trip.modelName ?? 'none'}. $attribution',
-              style: pw.TextStyle(font: font, fontSize: 8.5, color: PdfColors.grey800),
+              style: pw.TextStyle(
+                font: font,
+                fontSize: 8.5,
+                color: PdfColors.grey800,
+              ),
             ),
           ],
         ),
@@ -403,7 +433,8 @@ Distances are metres and speeds metres per second unless a name says otherwise.
 
   void _route(PdfGraphics g, PdfPoint size, GeoBounds b, PdfColor c) {
     const pad = 16.0;
-    final k = distanceM(b.center, GeoPoint(b.center.lon + 1e-3, b.center.lat)) /
+    final k =
+        distanceM(b.center, GeoPoint(b.center.lon + 1e-3, b.center.lat)) /
         distanceM(b.center, GeoPoint(b.center.lon, b.center.lat + 1e-3));
     final w = (b.east - b.west) * k + 1e-9, h = b.north - b.south + 1e-9;
     final sx = (size.x - 2 * pad) / w, sy = (size.y - 2 * pad) / h;

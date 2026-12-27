@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:safasifooo_ai/features/capture/zoom.dart';
 import 'package:safasifooo_ai/app/app.dart';
 import 'package:safasifooo_ai/app/providers.dart';
 import 'package:safasifooo_ai/app/settings.dart';
@@ -52,6 +53,13 @@ class FakeSurvey extends UnsupportedSurveyService {
   }) async => caps;
   @override
   Future<Capabilities> prepare(CaptureConfig config) async => caps;
+  final zooms = <double>[];
+  @override
+  Future<ZoomRange> zoomRange() async =>
+      ZoomRange(min: .5, max: 15, lenses: const [.5, 1, 5]);
+  @override
+  Future<void> setZoom(double factor, {bool glide = false}) async =>
+      zooms.add(factor);
   static const t0 = 1780000000000000;
 
   @override
@@ -135,6 +143,38 @@ Finder label(String s) => find.bySemanticsLabel(RegExp('^${RegExp.escape(s)}'));
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpApp();
+
+  testWidgets('lens buttons and a pinch zoom the camera', (t) async {
+    final s = FakeSurvey();
+    await pumpApp(t, size: phone, route: '/record', survey: s);
+    expect(label('Zoom 1 times'), findsOneWidget);
+    ZoomRange r(double max, List<double> l) =>
+        ZoomRange(min: l.first, max: max, lenses: l);
+    expect(zoomStops(r(15, [.5, 1, 5])), [.5, 1, 2, 5]);
+    expect(zoomStops(r(15, [.5, 1, 3])), [.5, 1, 2, 3]);
+    expect(zoomStops(r(15, [.5, 1])), [.5, 1, 2, 5]);
+    expect(zoomStops(r(4, [1])), [1, 2]);
+    await t.tap(label('Zoom to 5 times'));
+    await settle(t, 2);
+    expect(s.zooms.last, 5);
+    expect(label('Zoom 5 times'), findsOneWidget);
+
+    // Two fingers moving apart to twice the distance.
+    final a = await t.startGesture(const Offset(160, 330), pointer: 7);
+    final b = await t.startGesture(const Offset(240, 330), pointer: 8);
+    for (var i = 1; i <= 8; i++) {
+      await a.moveBy(const Offset(-5, 0));
+      await b.moveBy(const Offset(5, 0));
+      await t.pump();
+    }
+    await a.up();
+    await b.up();
+    await settle(t, 2);
+    expect(s.zooms.last, inInclusiveRange(7, 11));
+    // Never past what the camera can do.
+    expect(s.zooms.every((z) => z >= .5 && z <= 15), isTrue);
+    await close(t);
+  });
 
   testWidgets('record, stop, analyse and replay one trip', (t) async {
     final sem = t.ensureSemantics();
@@ -344,7 +384,7 @@ void main() {
 
   testWidgets('settings are kept in the database', (t) async {
     final h = await pumpApp(t, size: phone, route: '/settings');
-    await t.ensureVisible(find.text('Miles'));
+    await t.scrollUntilVisible(find.text('Miles'), 200);
     await settle(t, 2);
     await t.tap(find.text('Miles'));
     await settle(t, 4);

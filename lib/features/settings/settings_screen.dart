@@ -86,8 +86,10 @@ class SettingsScreen extends ConsumerWidget {
                       label: '${(s.minConfidence * 100).round()}%',
                       onChanged: (v) => save(s.copyWith(minConfidence: v)),
                     ),
-                    const Text(
-                      'Changes what is shown. Stored results stay complete.',
+                    Text(
+                      'Changes what is shown. Stored results stay complete. Trees, '
+                      'billboards and buildings score lower, so they show from '
+                      '${(AssetClass.tree.threshold(s.minConfidence) * 100).round()}%.',
                       style: SText.caption,
                     ),
                   ]),
@@ -157,7 +159,10 @@ class SettingsScreen extends ConsumerWidget {
                           : formatBytes(store.$1),
                     ),
                     if (native && store != null)
-                      _Line('Free on this iPhone', formatBytes(store.$2.freeBytes)),
+                      _Line(
+                        'Free on this iPhone',
+                        formatBytes(store.$2.freeBytes),
+                      ),
                     const SizedBox(height: 6),
                     const Text(
                       'Recordings are kept until you delete them. They are not '
@@ -208,7 +213,10 @@ class SettingsScreen extends ConsumerWidget {
                               style: SText.heading,
                             ),
                           ),
-                          Icon(Icons.chevron_right_rounded, color: SColors.faint),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            color: SColors.faint,
+                          ),
                         ],
                       ),
                     ),
@@ -225,7 +233,9 @@ class SettingsScreen extends ConsumerWidget {
   Future<void> _deleteAll(BuildContext context, WidgetRef ref) async {
     final trips = await ref.read(tripsProvider(false).future);
     if (!context.mounted) return;
-    if (trips.isEmpty) return showMessage(context, 'There is nothing to delete');
+    if (trips.isEmpty) {
+      return showMessage(context, 'There is nothing to delete');
+    }
     final ok = await confirm(
       context,
       title: 'Delete ${trips.length} recordings?',

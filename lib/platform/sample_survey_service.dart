@@ -58,10 +58,13 @@ class SampleSurveyService extends UnsupportedSurveyService {
       _events
         ..add(TimerEvent(_recorded, 0))
         ..add(
-          PreviewEvent(
-            trip.timeline.detectionsAt(t.segmentId, t.localUs).detections,
-            seg.width! / seg.height!,
-          ),
+          PreviewEvent([
+            for (final d
+                in trip.timeline
+                    .detectionsAt(t.segmentId, t.localUs)
+                    .detections)
+              ?_closer(d),
+          ], seg.width! / seg.height!),
         );
       if ((us - _lastFix).abs() >= usPerSecond) {
         _lastFix = us;
@@ -84,6 +87,25 @@ class SampleSurveyService extends UnsupportedSurveyService {
     });
     _events.add(const StateEvent(NativeState.ready, null));
     return _ok;
+  }
+
+  final _zoom = ValueNotifier<double>(1);
+
+  @override
+  Future<ZoomRange> zoomRange() async =>
+      ZoomRange(min: 1, max: 5, lenses: const [1]);
+  @override
+  Future<void> setZoom(double factor, {bool glide = false}) async =>
+      _zoom.value = factor;
+
+  /// The box as the enlarged picture shows it, or null when it is outside.
+  Detection? _closer(Detection d) {
+    final z = _zoom.value;
+    if (z == 1) return d;
+    double at(double v) => (.5 + (v - .5) * z).clamp(0, 1);
+    final x = at(d.box.x), y = at(d.box.y);
+    final w = at(d.box.right) - x, h = at(d.box.bottom) - y;
+    return w <= 0 || h <= 0 ? null : d.copyWith(box: BBox(x, y, w, h));
   }
 
   @override
@@ -123,7 +145,19 @@ class SampleSurveyService extends UnsupportedSurveyService {
   }
 
   @override
-  Widget buildPreview(BuildContext context) => FittedBox(
+  Widget buildPreview(BuildContext context) => ClipRect(
+    child: ValueListenableBuilder(
+      valueListenable: _zoom,
+      builder: (_, z, child) => AnimatedScale(
+        scale: z,
+        duration: const Duration(milliseconds: 160),
+        child: child,
+      ),
+      child: _picture(context),
+    ),
+  );
+
+  Widget _picture(BuildContext context) => FittedBox(
     fit: BoxFit.cover,
     child: SizedBox(
       width: trip.timeline.segments.first.width!.toDouble(),

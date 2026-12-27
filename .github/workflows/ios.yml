@@ -41,7 +41,7 @@ jobs:
           plutil -p "$app/Info.plist" | grep -E 'CFBundle(Identifier|DisplayName|ShortVersionString|Version)"|MinimumOSVersion|UIDeviceFamily|UsageDescription'
           lipo -archs "$app/Runner"
           ls "$app/Frameworks"
-          find "$app" -path '*yolo11n*' -name weight.bin -exec shasum -a 256 {} +
+          find "$app" -path '*.mlpackage*' -name weight.bin -exec shasum -a 256 {} +
           find "$app" -name 'PrivacyInfo.xcprivacy' -maxdepth 1
           find "$app" -name '*.mp4' -o -name '*.geojson'
           du -sh "$app"

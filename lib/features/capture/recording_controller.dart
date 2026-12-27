@@ -8,7 +8,15 @@ import '../../app/settings.dart';
 import '../../domain/models.dart';
 import '../../platform/survey_service.dart';
 
-enum CaptureBlock { none, unsupported, camera, location, model, storage, failed }
+enum CaptureBlock {
+  none,
+  unsupported,
+  camera,
+  location,
+  model,
+  storage,
+  failed,
+}
 
 /// What the recording screen shows. The phone reports state; this never
 /// claims to be recording before the first frame or fix has been written.
@@ -26,6 +34,8 @@ class RecordingState {
     this.detectionSuspended = false,
     this.locationAllowed = true,
     this.reducedPrecision = false,
+    this.zoom = 1,
+    this.zoomRange,
     this.message,
   });
   final NativeState phase;
@@ -39,6 +49,10 @@ class RecordingState {
   final bool detectionSuspended;
   final bool locationAllowed;
   final bool reducedPrecision;
+  final double zoom;
+
+  /// Null until the camera is ready.
+  final ZoomRange? zoomRange;
   final String? message;
 
   bool get active =>
@@ -56,6 +70,8 @@ class RecordingState {
     bool? detectionSuspended,
     bool? locationAllowed,
     bool? reducedPrecision,
+    double? zoom,
+    ZoomRange? zoomRange,
     String? message,
   }) => RecordingState(
     phase: phase ?? this.phase,
@@ -69,6 +85,8 @@ class RecordingState {
     detectionSuspended: detectionSuspended ?? this.detectionSuspended,
     locationAllowed: locationAllowed ?? this.locationAllowed,
     reducedPrecision: reducedPrecision ?? this.reducedPrecision,
+    zoom: zoom ?? this.zoom,
+    zoomRange: zoomRange ?? this.zoomRange,
     message: message,
   );
 }
@@ -129,8 +147,10 @@ class RecordingController extends ValueNotifier<RecordingState> {
           recordVideo: !gpsOnly,
         ),
       );
+      final zoom = gpsOnly ? null : await service.zoomRange();
       _set(
         value.copyWith(
+          zoomRange: zoom,
           phase: value.phase == NativeState.preparing
               ? NativeState.ready
               : value.phase,
@@ -167,9 +187,8 @@ class RecordingController extends ValueNotifier<RecordingState> {
     _started = true;
   });
   Future<void> togglePause() => _guard(
-    () => value.phase == NativeState.paused
-        ? service.resume()
-        : service.pause(),
+    () =>
+        value.phase == NativeState.paused ? service.resume() : service.pause(),
   );
   Future<void> snapshot() => _guard(() async {
     await service.snapshot();
@@ -194,6 +213,39 @@ class RecordingController extends ValueNotifier<RecordingState> {
       ),
     );
   });
+
+  double? _zoomNext;
+  bool _zoomNextGlide = false;
+  bool _zooming = false;
+
+  /// The screen follows at once. While the phone is still handling one step of
+  /// a pinch, only the newest step is kept.
+  void setZoom(double factor, {bool glide = false}) {
+    final r = value.zoomRange;
+    if (r == null || _closed) return;
+    final f = factor.clamp(r.min, r.max).toDouble();
+    if (f == value.zoom) return;
+    _set(value.copyWith(zoom: f, message: value.message));
+    _zoomNext = f;
+    _zoomNextGlide = glide;
+    unawaited(_sendZoom());
+  }
+
+  Future<void> _sendZoom() async {
+    if (_zooming) return;
+    _zooming = true;
+    try {
+      while (_zoomNext != null && !_closed) {
+        final f = _zoomNext!;
+        _zoomNext = null;
+        await service.setZoom(f, glide: _zoomNextGlide);
+      }
+    } catch (_) {
+      // The picture simply stays as it was. Recording is not affected.
+    } finally {
+      _zooming = false;
+    }
+  }
 
   /// Returns the trip to import, or null when nothing was recorded.
   Future<String?> stop() async {

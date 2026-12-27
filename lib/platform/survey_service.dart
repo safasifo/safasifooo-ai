@@ -18,6 +18,7 @@ export 'survey_api.g.dart'
         PermissionState,
         PhotoResult,
         ThumbRequest,
+        ZoomRange,
         NativeClip;
 
 sealed class SurveyEvent {
@@ -88,6 +89,8 @@ abstract class SurveyService {
     required bool location,
   });
   Future<Capabilities> prepare(CaptureConfig config);
+  Future<ZoomRange> zoomRange();
+  Future<void> setZoom(double factor, {bool glide = false});
   Future<void> start(String tripId, String title);
   Future<void> pause();
   Future<void> resume();
@@ -147,6 +150,11 @@ class NativeSurveyService extends SurveyService implements SurveyEvents {
   @override
   Future<Capabilities> prepare(CaptureConfig config) =>
       _capture.prepare(config);
+  @override
+  Future<ZoomRange> zoomRange() => _capture.zoomRange();
+  @override
+  Future<void> setZoom(double factor, {bool glide = false}) =>
+      _capture.setZoom(factor, glide);
   @override
   Future<void> start(String tripId, String title) =>
       _capture.start(tripId, title);
@@ -256,6 +264,11 @@ class UnsupportedSurveyService extends SurveyService {
   );
   @override
   Future<Capabilities> prepare(CaptureConfig config) async => _no();
+  @override
+  Future<ZoomRange> zoomRange() async =>
+      ZoomRange(min: 1, max: 1, lenses: const [1]);
+  @override
+  Future<void> setZoom(double factor, {bool glide = false}) async {}
   @override
   Future<void> start(String tripId, String title) async => _no();
   @override

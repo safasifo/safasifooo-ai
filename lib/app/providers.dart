@@ -20,10 +20,13 @@ import 'settings.dart';
 /// The detector shipped with the app. Swapping the engine means replacing the
 /// model package and this record; nothing else depends on it.
 const bundledModel = ModelInfo(
-  id: 'yolo11n-coco-640',
-  family: 'YOLO11n',
-  version: '8.4 COCO, Core ML 640',
-  sha256: 'c9e661ad3b7c5e17e48dd9019601904b36eb2268545dba2e5fa10ad24dcfa3b7',
+  id: 'yolo11n-coco-yolov8s-oiv7-640',
+  family: 'YOLO11n and YOLOv8s',
+  version: '8.4 COCO and Open Images V7 scenery, Core ML 640',
+  // Road model, then scenery model.
+  sha256:
+      'c9e661ad3b7c5e17e48dd9019601904b36eb2268545dba2e5fa10ad24dcfa3b7+'
+      'cc1b7472b19941aeaddd42c4522d45a70fe03a8935330f1f3dc731e623a4976b',
   licence: 'AGPL-3.0 (see LICENSES.md)',
 );
 
@@ -316,7 +319,8 @@ class TripProcessor extends Notifier<Map<String, double>> {
           key: o.key,
           clipPath: d.timeline.segmentById(o.detection.segmentId)!.mediaPath!,
           localUs: o.detection.localUs,
-          outPath: '$dir/${o.key.replaceAll(RegExp('[^A-Za-z0-9_-]'), '_')}.jpg',
+          outPath:
+              '$dir/${o.key.replaceAll(RegExp('[^A-Za-z0-9_-]'), '_')}.jpg',
           box: NativeBox(
             classId: o.cls.cocoId,
             confidence: o.confidence,
@@ -359,8 +363,20 @@ final bootstrapProvider = FutureProvider<void>((ref) async {
   final repo = ref.read(repositoryProvider);
   final root = await FileStore.root();
   await ref.read(settingsProvider.notifier).load();
-  await _seed(repo, 'dubai', dubaiDemoId, 'Sheikh Zayed Road sample', _dubaiNote);
-  await _seed(repo, 'toronto', torontoDemoId, 'Vaughan drive sample', _torontoNote);
+  await _seed(
+    repo,
+    'dubai',
+    dubaiDemoId,
+    'Sheikh Zayed Road sample',
+    _dubaiNote,
+  );
+  await _seed(
+    repo,
+    'toronto',
+    torontoDemoId,
+    'Vaughan drive sample',
+    _torontoNote,
+  );
   for (final p in await repo.pendingDeletes()) {
     await FileStore.delete(p);
     await repo.confirmDeleted(p);
@@ -389,9 +405,9 @@ Future<void> _seed(
   String title,
   String note,
 ) async {
-  final m =
-      jsonDecode(await rootBundle.loadString('assets/demo/$name.json'))
-          as Map<String, dynamic>;
+  final m = jsonDecode(
+    await rootBundle.loadString('assets/demo/$name.json'),
+  ) as Map<String, dynamic>;
   await repo.seedDemo(
     id: id,
     title: title,

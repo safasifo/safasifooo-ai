@@ -6,7 +6,7 @@ const int usPerSecond = 1000000;
 int secondsToUs(num s) => (s * usPerSecond).round();
 
 /// Object classes shown by the app. Indices follow the COCO order used by the
-/// bundled model so that a new engine only has to map onto this enum.
+/// road model so that a new engine only has to map onto this enum.
 enum AssetClass {
   person(0, 'Person', 'People'),
   bicycle(1, 'Bicycle', 'Bicycles'),
@@ -17,7 +17,12 @@ enum AssetClass {
   trafficLight(9, 'Traffic light', 'Traffic lights'),
   fireHydrant(10, 'Fire hydrant', 'Fire hydrants'),
   stopSign(11, 'Stop sign', 'Stop signs'),
-  bench(13, 'Bench', 'Benches');
+  bench(13, 'Bench', 'Benches'),
+
+  // From the scenery model. Its Open Images numbers are moved up by 1000.
+  tree(1553, 'Tree', 'Trees'),
+  billboard(1046, 'Billboard', 'Billboards'),
+  building(1070, 'Building', 'Buildings');
 
   const AssetClass(this.cocoId, this.label, this.plural);
   final int cocoId;
@@ -36,13 +41,22 @@ enum AssetClass {
       this == motorcycle ||
       this == bicycle;
   bool get isPerson => this == person;
+  bool get isScenery => this == tree || this == billboard || this == building;
 
-  /// Only fixed street furniture can be given a reviewed position.
+  /// The lowest score to show when [chosen] is the confidence setting. The
+  /// scenery model gives correct objects much lower scores than the road
+  /// model does, so one limit for both would hide nearly all of them.
+  double threshold(double chosen) =>
+      isScenery ? math.max(sceneryCutoff, chosen * .4) : chosen;
+  static const sceneryCutoff = .15;
+
+  /// Only things that stay in place can be given a reviewed position.
   bool get isStationary =>
       this == trafficLight ||
       this == stopSign ||
       this == fireHydrant ||
-      this == bench;
+      this == bench ||
+      isScenery;
 
   /// The detector often flips between these on the same vehicle.
   bool compatibleWith(AssetClass o) =>
@@ -334,9 +348,24 @@ enum TripMode {
   final String label;
 }
 
-enum TripState { draft, recording, paused, finalizing, ready, recoverable, failed }
+enum TripState {
+  draft,
+  recording,
+  paused,
+  finalizing,
+  ready,
+  recoverable,
+  failed,
+}
 
-enum AnalysisState { pending, running, partial, complete, failed, notApplicable }
+enum AnalysisState {
+  pending,
+  running,
+  partial,
+  complete,
+  failed,
+  notApplicable,
+}
 
 class TripSummary {
   const TripSummary({

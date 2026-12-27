@@ -90,8 +90,7 @@ class ReplayScreen extends ConsumerWidget {
               const StateMessage(
                 icon: Icons.videocam_off_rounded,
                 title: 'Nothing to replay',
-                body:
-                    'No readable video or GPS segment was found in this recording.',
+                body: 'No readable video or GPS segment was found in this recording.',
               ),
             )
           : _Replay(
@@ -152,9 +151,7 @@ class _ReplayState extends ConsumerState<_Replay> with WidgetsBindingObserver {
       if (!mounted) return;
       if (widget.startUs != null || widget.selectKey != null) {
         await _r.seekTo(
-          widget.startUs ??
-              d.observation(widget.selectKey!)?.playbackUs ??
-              0,
+          widget.startUs ?? d.observation(widget.selectKey!)?.playbackUs ?? 0,
           SeekOrigin.asset,
           select: widget.selectKey,
         );
@@ -381,9 +378,7 @@ class _ReplayState extends ConsumerState<_Replay> with WidgetsBindingObserver {
   Object? _pointsKey;
 
   List<MapPoint> _pointsFor(ReplaySnapshot s, AppSettings set) {
-    final active = {
-      for (final x in _visible(s, set)) x.key,
-    };
+    final active = {for (final x in _visible(s, set)) x.key};
     final key = Object.hash(
       _scope,
       s.selectedKey,
@@ -451,7 +446,7 @@ class _ReplayState extends ConsumerState<_Replay> with WidgetsBindingObserver {
   List<Detection> _visible(ReplaySnapshot s, AppSettings set) => [
     for (final x in s.frame.detections)
       if (x.key == s.selectedKey ||
-          (x.confidence >= set.minConfidence &&
+          (x.confidence >= x.cls.threshold(set.minConfidence) &&
               (set.classes.isEmpty || set.classes.contains(x.cls))))
         x,
   ];
@@ -519,7 +514,10 @@ class _ReplayState extends ConsumerState<_Replay> with WidgetsBindingObserver {
           child: LayoutBuilder(
             builder: (_, c) {
               final w = math.min(c.maxWidth, 620) - 24;
-              final mapH = math.max(210.0, math.min(w * .635, c.maxHeight * .42));
+              final mapH = math.max(
+                210.0,
+                math.min(w * .635, c.maxHeight * .42),
+              );
               return SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(
                   (c.maxWidth - w) / 2,
@@ -592,13 +590,20 @@ class _ReplayState extends ConsumerState<_Replay> with WidgetsBindingObserver {
                 onTap: () => leave(context),
               ),
               BarButton(
-                icon: s.playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                icon: s.playing
+                    ? Icons.pause_rounded
+                    : Icons.play_arrow_rounded,
                 label: s.playing ? 'Pause' : 'Play',
                 onTap: _r.toggle,
               ),
-              Expanded(child: _Transport(r: _r, s: s)),
+              Expanded(
+                child: _Transport(r: _r, s: s),
+              ),
               const SizedBox(width: 12),
-              SizedBox(width: 84, child: _SpeedText(s: s, settings: set)),
+              SizedBox(
+                width: 84,
+                child: _SpeedText(s: s, settings: set),
+              ),
             ],
           ),
         ],
@@ -672,7 +677,9 @@ class _ReplayState extends ConsumerState<_Replay> with WidgetsBindingObserver {
       },
     );
     final card = ClipRRect(borderRadius: SRadius.card, child: stage);
-    return fill ? card : AspectRatio(aspectRatio: src.width / src.height, child: card);
+    return fill
+        ? card
+        : AspectRatio(aspectRatio: src.width / src.height, child: card);
   }
 
   Widget _map(ReplaySnapshot s, AppSettings set) => ClipRRect(
@@ -699,7 +706,10 @@ class _ReplayState extends ConsumerState<_Replay> with WidgetsBindingObserver {
             top: 10,
             child: IgnorePointer(
               child: GlassPill(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
                 child: Row(
                   children: [
                     const Icon(
@@ -738,7 +748,10 @@ class _ReplayState extends ConsumerState<_Replay> with WidgetsBindingObserver {
                 icon: Icons.layers_rounded,
                 label: 'Map and playback options',
                 size: SSpace.touch,
-                active: _scope == MapScope.trip || _bySpeed || _heat != HeatKind.none,
+                active:
+                    _scope == MapScope.trip ||
+                    _bySpeed ||
+                    _heat != HeatKind.none,
                 onTap: _options,
               ),
             ],

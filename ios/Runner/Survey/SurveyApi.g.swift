@@ -684,6 +684,54 @@ struct PhotoResult: Hashable, CustomStringConvertible {
   }
 }
 
+/// Zoom as a person knows it: 1 is the main camera.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct ZoomRange: Hashable, CustomStringConvertible {
+  var min: Double
+  var max: Double
+  /// Factors at which a real lens starts, so no detail is lost there.
+  var lenses: [Double]
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> ZoomRange? {
+    let min = pigeonVar_list[0] as! Double
+    let max = pigeonVar_list[1] as! Double
+    let lenses = pigeonVar_list[2] as! [Double]
+
+    return ZoomRange(
+      min: min,
+      max: max,
+      lenses: lenses
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      min,
+      max,
+      lenses,
+    ]
+  }
+  static func == (lhs: ZoomRange, rhs: ZoomRange) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return SurveyApiPigeonInternal.deepEquals(lhs.min, rhs.min) && SurveyApiPigeonInternal.deepEquals(lhs.max, rhs.max) && SurveyApiPigeonInternal.deepEquals(lhs.lenses, rhs.lenses)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("ZoomRange")
+    SurveyApiPigeonInternal.deepHash(value: min, hasher: &hasher)
+    SurveyApiPigeonInternal.deepHash(value: max, hasher: &hasher)
+    SurveyApiPigeonInternal.deepHash(value: lenses, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "ZoomRange(min: \(String(describing: min)), max: \(String(describing: max)), lenses: \(String(describing: lenses)))"
+  }
+}
+
 private class SurveyApiPigeonCodecReader: FlutterStandardReader {
   override func readValue(ofType type: UInt8) -> Any? {
     switch type {
@@ -715,6 +763,8 @@ private class SurveyApiPigeonCodecReader: FlutterStandardReader {
       return ThumbRequest.fromList(self.readValue() as! [Any?])
     case 138:
       return PhotoResult.fromList(self.readValue() as! [Any?])
+    case 139:
+      return ZoomRange.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
     }
@@ -753,6 +803,9 @@ private class SurveyApiPigeonCodecWriter: FlutterStandardWriter {
     } else if let value = value as? PhotoResult {
       super.writeByte(138)
       super.writeValue(value.toList())
+    } else if let value = value as? ZoomRange {
+      super.writeByte(139)
+      super.writeValue(value.toList())
     } else {
       super.writeValue(value)
     }
@@ -780,6 +833,11 @@ protocol CaptureApi {
   func configure(rootPath: String) throws
   func capabilities() async throws -> Capabilities
   func requestPermissions(camera: Bool, location: Bool) async throws -> Capabilities
+  /// What the prepared camera can do. Without a camera the range is 1 to 1.
+  func zoomRange() async throws -> ZoomRange
+  /// Zooms the camera itself, so preview, video, photos and detection all
+  /// get the closer picture. [glide] moves there smoothly.
+  func setZoom(factor: Double, glide: Bool) throws
   /// Starts the preview. Recording has not begun when this returns.
   func prepare(config: CaptureConfig) async throws -> Capabilities
   /// Completes once the first frame is written, or the first GPS sample is
@@ -854,6 +912,40 @@ class CaptureApiSetup {
       }
     } else {
       requestPermissionsChannel.setMessageHandler(nil)
+    }
+    /// What the prepared camera can do. Without a camera the range is 1 to 1.
+    let zoomRangeChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.safasifooo_ai.CaptureApi.zoomRange\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      zoomRangeChannel.setMessageHandler { _, reply in
+        Task { @MainActor in
+          do {
+            let result = try await api.zoomRange()
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      zoomRangeChannel.setMessageHandler(nil)
+    }
+    /// Zooms the camera itself, so preview, video, photos and detection all
+    /// get the closer picture. [glide] moves there smoothly.
+    let setZoomChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.safasifooo_ai.CaptureApi.setZoom\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      setZoomChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let factorArg = args[0] as! Double
+        let glideArg = args[1] as! Bool
+        do {
+          try api.setZoom(factor: factorArg, glide: glideArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      setZoomChannel.setMessageHandler(nil)
     }
     /// Starts the preview. Recording has not begun when this returns.
     let prepareChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.safasifooo_ai.CaptureApi.prepare\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
