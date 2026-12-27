@@ -71,10 +71,12 @@ struct RunnerTests {
     film.requestedTimeToleranceAfter = .zero
     let picture = try await film.image(at: CMTime(value: 480, timescale: 20)).image
     let boxes = try engine.detect(CIImage(cgImage: picture), cutoff: 0.25, iou: 0.45)
-    for b in boxes { print("FOUND \(b.classId) \(b.confidence) \(b.x) \(b.y) \(b.w) \(b.h)") }
+    let seen = boxes.map { b in "\(b.classId):" + String(format: "%.2f", b.confidence) }
+    let found = "\(picture.width)x\(picture.height) " + seen.joined(separator: " ")
     let trees = boxes.filter { $0.classId == 1553 && $0.confidence > 0.5 }
     let cars = boxes.filter { $0.classId == 2 }
-    #expect(!trees.isEmpty)
-    #expect(!cars.isEmpty)
+    #expect(engine.error == nil)
+    #expect(!trees.isEmpty, "found \(found)")
+    #expect(!cars.isEmpty, "found \(found)")
   }
 }

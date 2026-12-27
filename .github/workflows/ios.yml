@@ -68,7 +68,10 @@ jobs:
         run: |
           flutter build ios --simulator --debug
           set -o pipefail
-          xcodebuild test -quiet -workspace ios/Runner.xcworkspace -scheme Runner -destination "id=$SIM" CODE_SIGNING_ALLOWED=NO
+          xcodebuild test -quiet -workspace ios/Runner.xcworkspace -scheme Runner -destination "id=$SIM" -resultBundlePath out/tests.xcresult CODE_SIGNING_ALLOWED=NO
+      - name: Why a test failed
+        if: failure()
+        run: xcrun xcresulttool get test-results tests --path out/tests.xcresult | grep '"name"'
 
   tour:
     if: inputs.jobs == 'everything' || inputs.jobs == 'tour'

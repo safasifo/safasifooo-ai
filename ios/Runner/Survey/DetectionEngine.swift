@@ -36,7 +36,12 @@ private final class Detector {
       try FileManager.default.moveItem(at: fresh, to: compiled)
     }
     let config = MLModelConfiguration()
-    config.computeUnits = .all
+    #if targetEnvironment(simulator)
+      // The simulated graphics chip is not reliable for models.
+      config.computeUnits = .cpuOnly
+    #else
+      config.computeUnits = .all
+    #endif
     do {
       model = try MLModel(contentsOf: compiled, configuration: config)
     } catch {
