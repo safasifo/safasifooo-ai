@@ -9,7 +9,7 @@ import Testing
 
 /// Rules that do not need a camera. The journal format is also checked from
 /// the Dart side in test/data_test.dart.
-struct RunnerTests {
+@Suite(.serialized) struct RunnerTests {
   @Test func checksumMatchesTheStandard() {
     #expect(JournalCodec.crc32(Data("123456789".utf8)) == 0xCBF4_3926)
     #expect(JournalCodec.encode(1, "x", ["a": Double.nan]) == nil)

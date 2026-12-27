@@ -33,7 +33,12 @@ private final class Detector {
     let compiled = caches.appendingPathComponent("detector-\(hash.prefix(16)).mlmodelc")
     if !FileManager.default.fileExists(atPath: compiled.path) {
       let fresh = try MLModel.compileModel(at: source)
-      try FileManager.default.moveItem(at: fresh, to: compiled)
+      do {
+        try FileManager.default.moveItem(at: fresh, to: compiled)
+      } catch {
+        // Another engine may have finished the same file a moment earlier.
+        guard FileManager.default.fileExists(atPath: compiled.path) else { throw error }
+      }
     }
     let config = MLModelConfiguration()
     #if targetEnvironment(simulator)
